@@ -6284,7 +6284,7 @@ plotSS.comps <- function (replist, subplots=c(1:21, 24), kind="LEN", sizemethod=
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~plotSS.comps
 
 
-## plotSS.data -------------------------2026-06-10
+## plotSS.data -------------------------2026-10-02
 ##  Plot data timelines (e.g., catch, indices, age compositions)
 ##  based on r4ss function: SSplotData
 ##  created (purloined) 260610
@@ -6295,7 +6295,7 @@ plotSS.data <- function (replist, plot=TRUE, print=FALSE, plotdir=".",
 	pheight=7.5, punits="in", res=400, ptsize=10, cex.main=1, 
 	margins=c(3,1,1,10), cex=2, lwd=12, maxsize=1, 
 	alphasize=1, mainTitle=FALSE, verbose=TRUE, subplot=lifecycle::deprecated(),
-	lang="e") 
+	lang="e", filenameprefix="wwr.coast.") 
 {
 	if (lifecycle::is_present(subplot)) {
 		lifecycle::deprecate_warn(when="1.45.1", what="plotSS.data(subplot)", 
@@ -6657,7 +6657,7 @@ plotSS.data <- function (replist, plot=TRUE, print=FALSE, plotdir=".",
 				plotinfo <- save_png(plotinfo=plotinfo, file=file, 
 					plotdir=plotdir, pwidth=pwidth, pheight=pheight, 
 					punits=punits, res=res, ptsize=ptsize, 
-					caption=caption, filenameprefix="sgr.coast.")
+					caption=caption, filenameprefix=filenameprefix)
 				plotdata(datasize=TRUE, l=l)
 				dev.off()
 			}; eop()

@@ -14,7 +14,8 @@ plotSS.data(replist, plot=TRUE, print=FALSE, plotdir=".", subplots=1:2,
    fleetcol="default", datatypes="all", fleets="all", fleetnames="default", 
    ghost=FALSE, pwidth=10, pheight=7.5, punits="in", res=400, ptsize=10, 
    cex.main=1, margins=c(3,1,1,10), cex=2, lwd=12, maxsize=1, alphasize=1,
-   mainTitle=FALSE, verbose=TRUE, subplot=lifecycle::deprecated(), lang="e")
+   mainTitle=FALSE, verbose=TRUE, subplot=lifecycle::deprecated(), lang="e",
+   filenameprefix="wwr.coast.")
 }
 %- maybe also 'usage' for other objects documented here.
 \arguments{
@@ -62,6 +63,7 @@ plotSS.data(replist, plot=TRUE, print=FALSE, plotdir=".", subplots=1:2,
   \item{verbose}{\code{logical} -- if \code{TRUE}, print output to the screen}
   \item{subplot}{\code{deprecated} -- use \code{subplots} instead}
   \item{lang}{\code{character} -- language (\code{'e'}=english, \code{'f'}=french) to use in plots}
+  \item{filenameprefix}{\code{character} -- prefix to add to output file names}
 }
 %% ~Make other sections like Warning with \section{Warning }{....} ~
 \section{Disclosure}{
@@ -75,7 +77,7 @@ plotSS.data(replist, plot=TRUE, print=FALSE, plotdir=".", subplots=1:2,
   \href{mailto:rowan.haigh@dfo-mpo.gc.ca}{Rowan Haigh}, Program Head -- Offshore Rockfish\cr
   Pacific Biological Station (PBS), Fisheries & Oceans Canada (DFO), Nanaimo BC\cr
   \emph{locus opus}: remote office, Vancouver BC\cr
-  Last modified \code{Rd: 2026-06-10}
+  Last modified \code{Rd: 2026-10-08}
 }
 \note{
   Function was retro-fitted to yield french-language plots.

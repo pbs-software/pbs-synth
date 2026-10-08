@@ -563,11 +563,11 @@ calcRhat <- function(dir=".", nchains=8, parpos, rhat.only=FALSE,
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~calcRhat
 
 
-## compAE ------------------------------2026-02-12
+## compAE ------------------------------2026-09-22
 ## Compare AE vectors (replaces Excel foofarall)
 ## ---------------------------------------------RH
-compAE <- function(fnlen, fnage, fnmod=NULL, CASAL=0.10, maxage=45,
-   strSpp="417", tabs=TRUE, png=FALSE, pngres=400, PIN=c(10,7), lang=c("f","e"))
+compAE <- function(fnlen, fnage, fnmod=NULL, CASAL=0.10, maxage=45, strSpp="417",
+   tabs=TRUE, png=FALSE, pngres=400, PIN=c(10,7), lang=c("f","e"))
 {
 	ici = lenv()
 	data ("species", package="PBSdata", envir=ici)
@@ -619,9 +619,10 @@ compAE <- function(fnlen, fnage, fnmod=NULL, CASAL=0.10, maxage=45,
 		atab = data.frame (atab, AE6 = f3$SD)
 	}
 	useAE=c(T,rep(!is.null(f1),2),rep(!is.null(f2),2),!is.null(CASAL),!is.null(f3))
-	AElab = c("noAE", "CVlen", "smCVlen", "CVage", "smCVage", "CASAL", "Punt")[useAE]
+	AElab.all = c("noAE", "CVlen", "smCVlen", "CVage", "smCVage", "CASAL", "Punt")
+	AElab.use = AElab.all[useAE]
 
-	csvout = paste0("./tables/compAE(", strSpp, ")-", paste0(AElab,collapse="+"), ".csv")
+	csvout = paste0("./tables/compAE(", strSpp, ")-", paste0(AElab.use,collapse="+"), ".csv")
 	if (tabs) {
 		clearFiles(csvout)
 		write.csv(atab, file=csvout, row.names=FALSE)
@@ -635,7 +636,7 @@ compAE <- function(fnlen, fnage, fnmod=NULL, CASAL=0.10, maxage=45,
 	if (useAE[7])
 		ylim= range(ylim, d3[,"sigAtAge"], na.rm=TRUE)
 	ylim[1] = 0
-	fout.e = paste0("compAE(", strSpp, ")-", paste0(AElab,collapse="+"))
+	fout.e = paste0("compAE(", strSpp, ")-", paste0(AElab.use,collapse="+"))
 	for (l in lang) {
 		changeLangOpts(L=l)
 		fout = switch(l, 'e' = paste0("./english/",fout.e), 'f' = paste0("./french/",fout.e) )
@@ -663,7 +664,7 @@ compAE <- function(fnlen, fnage, fnmod=NULL, CASAL=0.10, maxage=45,
 		}
 #browser();return()
 		## Add AE1 and AE3
-		if (useAE[1]) lines(ages, atab$AE0, col="blue", lty=3, lwd=2)
+		if (useAE[1]) lines(ages, atab$AE0, col="purple", lty=3, lwd=2)
 		if (useAE[2]) lines(ages, atab$AE1, col="blue", lty=3)
 		if (useAE[4]) lines(ages, atab$AE3, col="red", lty=3)
 		if (useAE[2]) points(ages, atab$AE1, col="blue", pch=20)
@@ -682,11 +683,14 @@ compAE <- function(fnlen, fnage, fnmod=NULL, CASAL=0.10, maxage=45,
 			legtxt = linguaFranca(c("AE1 : length-at-age CV", "AE2 : loess-smooth AE1", "AE3 : precision-reader CV", "AE4 : loess-smooth AE3", "AE5 : CASAL constant CV=0.1", "AE6 : AgeingError (Punt model)"), l)
 			addLegend(0.20, 0.97, col=c("blue","blue","red","red","purple","forestgreen"), pch=c(20,NA,18,NA,NA,NA), lty=c(3,1,3,1,2,4), lwd=c(1,2,1,2,2,2), seg.len=4, legend=legtxt, bty="n", xjust=0, title="SD derivation", title.font=2, title.adj=0, title.cex=1.2)
 		}
+		if (length(AElab.use)==6 && !("CASAL"%in%AElab.use)) {
+			legtxt = linguaFranca(c("AE0 : no ageing error", "AE1 : length-at-age CV", "AE2 : loess-smooth AE1", "AE3 : precision-reader CV", "AE4 : loess-smooth AE3", "AE6 : AgeingError (Punt model)"), l)
+			addLegend(0.20, 0.97, col=c("purple","blue","blue","red","red","forestgreen"), pch=c(NA,20,NA,18,NA,NA), lty=c(3,3,1,3,1,4), lwd=c(2,1,2,1,2,2), seg.len=4, legend=legtxt, bty="n", xjust=0, title="SD derivation", title.font=2, title.adj=0, title.cex=1.2)
+		}
 		if (sum(useAE)==2 && useAE[1] && useAE[7]) {
 			legtxt = linguaFranca(c("no ageing error", "AgeingError (Punt) model input", "AgeingError (Punt) model fit"), l)
 			addLegend(0.10, 0.9, col=c("blue","blue","forestgreen"), pch=c(NA,16,NA), lty=c(3,NA,4), lwd=c(2,1,2), seg.len=4, legend=legtxt, bty="n", xjust=0, title=linguaFranca(spname,l), title.font=2, title.adj=0, title.cex=1.2)
 		}
-#browser();return()
 		box()
 		if (png) dev.off()
 	}; eop()
@@ -2081,8 +2085,10 @@ plotSS.pmcmc <- function(obj, pqs=NULL, xyType="quantBox",
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~plotSS.pmcmc
 
 
-## plotSS.rmcmc-------------------------2025-09-15
+## plotSS.rmcmc-------------------------2026-09-24
 ##  Plot routine output for MCMCs.
+## This function acts only as a collection. Perhaps it should be deprecated.
+## It doesn't use the main arguments and assumes the objects are available in the parent environment.
 ## ---------------------------------------------RH
 plotSS.rmcmc <- function(mcmcObj, mpdObj, ptypes, lang, pngres=400, PIN=c(9,9))
 {
@@ -2102,14 +2108,17 @@ plotSS.rmcmc <- function(mcmcObj, mpdObj, ptypes, lang, pngres=400, PIN=c(9,9))
 	}
 
 	## Snail plots of Bt/Bmsy and ut/umsy
+	if (exists("RPbase") && RPbase=="B0") {
+		BoverBmsy <- BoverBtrp
+		UoverUmsy <- UoverUtrp
+	}
 	colnames(BoverBmsy) = sub("^SSB_","",colnames(BoverBmsy))
 	colnames(UoverUmsy) = sub("^u_","",colnames(UoverUmsy))
 	for (p in ptypes) {  ## needs 'lang' not 'l'
-		plotSnail(BoverBmsy, UoverUmsy, yrs=modYrs, p=tcall(quants3)[c(1,3)], xLim=NULL, yLim=NULL, ngear=ngear, assYrs=assYrs, outs=F, Cnames=fleets.lab[1:ngear], ptypes=p, outnam="snail", lang=lang, labYrs=c(1950,seq(1960,1975,5), assYrs))
+		plotSnail(BoverBmsy, UoverUmsy, yrs=modYrs, p=tcall(quants3)[c(1,3)], xLim=NULL, yLim=NULL, ngear=ngear, assYrs=assYrs, outs=F, Cnames=fleets.lab[1:ngear], ptypes=p, outnam="snail", lang=lang, labYrs=c(1950,seq(1960,1975,5), assYrs), refpts=RPbase, refpts.scale=refpts.scale)  ## dangerous assumption
 	}
 }
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~plotSS.rmcmc
-
 
 ## plotTraj-----------------------------2020-06-04
 ## Show all median trajectories (base+sens) in one figure.

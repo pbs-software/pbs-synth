@@ -8,7 +8,7 @@
   Compare ageing error vectors used in SS3 model.
 }
 \usage{
-compAE(fnlen, fnage, fnmod=NULL, CASAL=0.1, maxage=45, strSpp="417",
+compAE(fnlen, fnage, fnmod=NULL, CASAL=0.10, maxage=45, strSpp="417", 
    tabs=TRUE, png=FALSE, pngres=400, PIN=c(10,7), lang=c("f","e"))
 }
 %- maybe also 'usage' for other objects documented here.
@@ -43,10 +43,10 @@ Statistical models for the analysis of ageing error}.
 Can. J. Fish. Aquat. Sci. 49(9). 1801--1815.
 }
 \author{
-  \href{mailto:rowan.haigh@dfo-mpo.gc.ca}{Rowan Haigh}, Program Head -- Offshore Rockfish\cr
+  \href{mailto:rowan.haigh@dfo-mpo.gc.ca}{Rowan Haigh}, Program Head -- Offshore Rockfish (until 2026)\cr
   Pacific Biological Station (PBS), Fisheries & Oceans Canada (DFO), Nanaimo BC\cr
   \emph{locus opus}: remote office, Vancouver BC\cr
-  Last modified \code{Rd: 2026-02-23}
+  Last modified \code{Rd: 2026-09-25}
 }
 %% ~Make other sections like Warning with \section{Warning }{....} ~
 \seealso{

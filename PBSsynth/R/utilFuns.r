@@ -2132,21 +2132,21 @@ runSweave <- function (d.model=getwd(), d.sweave, type="MPD", figs.only=FALSE, d
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~runSweave
 
 
-## setControls -------------------------2026-07-22
-## Set controls for one or more stocks while
+## setControls -------------------------2026-07-24
+## Set control for one or more stocks while
 ##  building AppG (model results, formerly AppF)
 ## First created from SGR 'set.controls.r' (RH 260716)
 ## First 'set.controls' was REBS (RH 200528)
 ## Prior to 2020, stock was built in Sweave files
 ##  'fsa' = fisheries stock assessment
 ## -----------------------------------------------
-setControls <- function(fsa="SGR2025", stospp=c("SGR","SGR"), stolab=c("3area", "coast"), assyr=2025,
-   appG.dir, clean=FALSE, lang="e")
+setControls <- function(fsa="SGR2025", stospp=c("SGR","SGR"), stolab=c("3area", "coast"), 
+   assyr=2025, appG.dir, clean=FALSE, lang="e")
 {
 	if (missing(appG.dir))
 		stop("Supply a location for the Model Results appendix")
 	if (clean)
-		rm(list=setdiff(ls(all=T),c(".First","so","Rcode","qu","Scode")))  ## Start with clean slate
+		rm(list=setdiff(ls(all.names=T),c(".First","so","Rcode","qu","Scode")))  ## Start with clean slate
 	ici = lenv() ## remember function environment
 
 	## If in package, don't need to do these requires:
