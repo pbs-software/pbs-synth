@@ -10,12 +10,12 @@
   (e.g., composite base runs, sensitivity runs).
 }
 \usage{
-gatherMCMC(mcdir=".", type="compo", strSpp="SGR", 
-   basedir="C:/Users/haighr/Files/GFish/PSARC25/SGR/Data/SS3/SGR2025",
-   vyrs=1933, ryrs=1935:2026, pyrs=2026:2036, 
+gatherMCMC( mcdir=".", type="compo", strSpp="WWR",
+   basedir="C:/Users/haighr/Files/GFish/PSARC26/WWR/Data/SS3/WWR2026",
+   vyrs=1933, ryrs=1935:2027, pyrs=2027:2037, 
    valTS=c("SSB","F","Recr","RecrDev"), 
    valRP=c("SSB_MSY","annF_MSY","Dead_Catch_MSY"), debug=FALSE)
-   
+
 gatherMPD(mpdir=".", type="senso", strSpp="SGR",
    basedir="C:/Users/haighr/Files/GFish/PSARC25/SGR/Data/SS3/SGR2025",
    vyrs=1933, ryrs=1935:2026, pyrs=2026:2036)

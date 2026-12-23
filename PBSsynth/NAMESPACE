@@ -12,10 +12,11 @@ import(
 importFrom("grDevices", "adjustcolor", "colorRampPalette", "dev.list",
            "dev.new", "dev.off", "extendrange", "gray", "png",
            "postscript", "rgb", "topo.colors")
-importFrom("graphics", "abline", "arrows", "axis", "barplot", "box",
+importFrom("graphics", "abline", "arrows", "axis", "axTicks", "barplot", "box",
            "contour", "frame", "hist", "image", "legend", "lines",
            "matplot", "mtext", "pairs", "par", "persp", "plot.default",
-           "points", "polygon", "rect", "segments", "symbols", "text", "title")
+           "points", "polygon", "rect", "segments", "strheight", "strwidth",
+           "symbols", "text", "title")
 importFrom("stats", "acf", "aggregate", "as.ts", "approx", "cor", "density",
            "dnorm", "fft", "ks.test", "lm", "loess", "loess.smooth", "median", "na.omit",
            "pnorm", "predict", "qchisq", "qlnorm", "qnorm", "qqnorm", "qt",
@@ -37,6 +38,6 @@ importFrom("MASS", "stepAIC")
 importFrom("nlme", "gls")
 importFrom("stringr", "str_split")
 importFrom("tictoc", "tic", "toc")
-importFrom("xtable", "xtable")
+## importFrom("xtable", "xtable") ## keep 'xtable' in DESCRIPTION's Import section, and use xtable::xtable() in the R code
 
 

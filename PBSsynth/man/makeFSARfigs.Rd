@@ -8,7 +8,7 @@
   Make figures for Fishery Science Advisory Report (FSAR) documents.
 }
 \usage{
-makeFSARfigs(envo, years=1935:2025, TAC, RPbase="B0", 
+makeFSARfigs(envo, years=1935:2026, TAC, RPbase="B0", 
    png=F, pngres=400, PIN=c(10, 7), lang="e", fig.p4=TRUE, 
    fig.snail=FALSE, fig.catch=FALSE, fig.hbar=FALSE, fig.proj=FALSE)
 }
@@ -41,8 +41,8 @@ Nothing in particular.
 \author{
   \href{mailto:rowan.haigh@dfo-mpo.gc.ca}{Rowan Haigh}, Program Head -- Offshore Rockfish\cr
   Pacific Biological Station (PBS), Fisheries & Oceans Canada (DFO), Nanaimo BC\cr
-  \emph{locus opus}: Remote office, Vancouver BC\cr
-  Last modified \code{Rd: 2026-02-20}
+  \emph{locus opus}: remote office, Vancouver BC\cr
+  Last modified \code{Rd: 2026-12-23}
 }
 \note{
   Will be an evolving function.

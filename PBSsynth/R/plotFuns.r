@@ -24,7 +24,7 @@
 ##==========================================================
 
 
-## calcRhat ----------------------------2026-07-24
+## calcRhat ----------------------------2026-11-23
 ##  Calculate R-hat and ESS statistics for MCMC chains.
 ## ---------------------------------------AL|AV|RH
 calcRhat <- function(dir=".", nchains=8, parpos, rhat.only=FALSE,
@@ -222,6 +222,9 @@ calcRhat <- function(dir=".", nchains=8, parpos, rhat.only=FALSE,
 		stop("No file name 'posteriors.sso' at\n\t", dir)
 	dat <- read.table(filename, header=T)
 	dat$chain = rep(1:8, each=nrow(dat)/nchains)
+	## Get rid of nuisance parameters
+	dat = dat[,!grepl("^F_fleet", colnames(dat))]
+#browser();return()
 	if (missing(parpos))
 		parpos = 1:ncol(dat)
 	cdat <- split(dat,dat$chain)
@@ -232,6 +235,7 @@ calcRhat <- function(dir=".", nchains=8, parpos, rhat.only=FALSE,
 	Rhat.rstan   <- matrix(NA, nrow=length(parpos), ncol=2)
 	## Gather parameters for comparing chain histograms
 	phis = list()
+#browser();return()
 
 	for (i in 1:length(parpos)) {
 		ii    = parpos[i]
@@ -438,11 +442,11 @@ calcRhat <- function(dir=".", nchains=8, parpos, rhat.only=FALSE,
 	## Fix weird names in posteriors.sso
 	onames = rownames(rhat)  ## original names
 	rnames = convPN(onames)
-	## get rid of dots etc until 'convPN' gets its shit together
-	rnames = gsub("(\\_)?\\.","_",rnames)
-	rnames = gsub("\\_base","",rnames)
-	rnames = gsub("\\_GP1","",rnames)
 #browser();return()
+	## get rid of dots etc until 'convPN' gets its shit together
+#	rnames = gsub("(\\_)?\\.","_",rnames)
+#	rnames = gsub("\\_base","",rnames)
+#	rnames = gsub("\\_GP1","",rnames)
 	rownames(rhat) = rnames
 	if (!is.null(ess))
 		rownames(ess) = rownames(rhat)
@@ -919,10 +923,11 @@ mochaLatte <- function(dat, xfld, yfld, ffld, panel, byrow=FALSE,
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~mochaLatte
 
 
-## panelBoxes---------------------------2019-11-24
+## panelBoxes---------------------------2026-11-09
 ##  Plot quantile plots using 'nchains' to delimit separate boxes.
 ##  mcmc=data.frame e.g, 'currentMCMC$P' from object created by 'importMCMC'.
 ##  Very difficult to manipulate trellis plots (RH)
+##  (RH 261109) change to use PBStools::quantBox directly
 ## -----------------------------------------------
 panelBoxes <- function (mcmc, nchains=9, pdisc=0, 
    axes=FALSE, same.limits=FALSE, between=list(x=axes,y=axes), div=1,
@@ -930,7 +935,7 @@ panelBoxes <- function (mcmc, nchains=9, pdisc=0,
    boxfill=paste0(rep(c("cyan","green","coral"),each=3), rep(1:3,3)),
    cex.main=1.2, cex.lab=1.2, cex.strip=0.9, cex.axis=0.9, las=0, 
    tck=0.4, tick.number=5, xfac=paste0("B",1:nchains), outline=TRUE,
-	lang="e", ...)
+   lang="e", ...)
 {
 	panel.box <- function(x, y, ...) {
 		dots = list(...)[[1]]
@@ -951,8 +956,8 @@ panelBoxes <- function (mcmc, nchains=9, pdisc=0,
 		messy = paste0("list(add=TRUE, xaxt=\"n\", yaxt=\"n\", pars=boxpars, ", mess,")")
 		argos = eval(parse(text=messy))
 		#do.call("quantbox", args=list(x=chainbox, add=TRUE, xaxt="n", yaxt="n", pars=boxpars, deparse(mess)) )
-		do.call("quantbox", args=c(x=list(chainbox),argos) )
-		#evalCall(quantbox, args=argos, checkdef=T, checkpar=T )
+		#do.call("quantbox", args=c(x=list(chainbox),argos) )
+		do.call("quantBox", args=c(x=list(chainbox),argos) )
 #browser(); return()
 	}
 
@@ -1446,11 +1451,13 @@ plotACFs <- function(mcmc, lag.max=60, lang="e", ...) #, ptypes=tcall(PBSawatea)
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~plotACFs
 
 
-## plotBh ------------------------------2025-11-21
+## plotBh ------------------------------2026-11-03
 ##  Plot biomass (B) versus steepness (h)
 ## ---------------------------------------------RH
-plotBh <- function(dmcmc, Bmcmc, Bmsy, xlim, xfld="BH_h", ytype="rel",
-   currYr, base, top, hbin=0.015, png=FALSE, pngres=400, PIN=c(10,7.5))
+plotBh <- function(dmcmc, Bmcmc, Bmsy, 
+	xlim, xfld="BH_h", ytype="rel",
+   currYr, base, top, hbin=0.015, 
+   png=FALSE, pngres=400, PIN=c(10,7.5), lang=c("f","e"))
 {
 	## Subroutine----------------------------------
 	addBox <- function(x, y, q=c(0.05,0.25,0.5,0.75,0.95), outs=F, boxcol, lwd=2, width=0.0075, offset=0.0075) ## (RH 251121)
@@ -1481,8 +1488,9 @@ plotBh <- function(dmcmc, Bmcmc, Bmsy, xlim, xfld="BH_h", ytype="rel",
 	df$y2 = switch(ytype,'abs'=df$Bmsy, 'rel'=df$Bcurr_Bmsy)
 	ylim  = range(c(df$y1, df$y2), na.rm=TRUE)
 	if (missing(xlim))
-		xlim = range(df$x, na.rm=TRUE)
-	
+		xlim = extendrange(df$x, f=c(0,0.02))
+#browser();return()
+
 	## Find minimum h where MSY value is estimable
 	z = !is.na(df$y2) & is.finite(df$y2)
 	hlow = df$x[z][findPV(min(df$x[z]),df$x[z])]
@@ -1503,7 +1511,12 @@ plotBh <- function(dmcmc, Bmcmc, Bmsy, xlim, xfld="BH_h", ytype="rel",
 			png(paste0(fout,".png"), units="in", res=pngres, width=PIN[1], height=PIN[2])
 		}
 		expandGraph(mfrow=c(1,1), mar=c(3.0,3.5,0.75,1), oma=c(0,0,0,0), mgp=c(1.75,0.5,0))
-		plot(0, 0, type="n", xlim=xlim, ylim=c(base,top), xlab="Steepness", ylab=paste(switch(ytype,'abs'="Absolute", 'rel'="Relative",""), "Biomass"), cex.axis=1.2, cex.lab=1.5)
+		plot(0, 0, type="n", xlim=xlim, ylim=c(base,top), xlab=linguaFranca("Steepness",l), 
+			ylab=linguaFranca(paste(switch(ytype,'abs'="Absolute", 'rel'="Relative",""), "Biomass"),l), cex.axis=1.2, cex.lab=1.5, yaxt="n")
+		ytckpos = axTicks(2)
+		ytcklab = format(ytckpos, big.mark=ifelse(is.null(options()$big.mark), ",", options()$big.mark), scientific=FALSE)
+		ytcklab = gsub(" +", "", ytcklab)
+		axis(side=2, at=ytckpos, labels=ytcklab, cex.axis=1.2)
 		#abline(v=hlow, lty=2, col="slategray")
 		grey = "darkslategray4"
 		segments(x0=hlow, y0=0, x1=hlow, y1=par()$usr[4]-(0.2*diff(par()$usr[3:4])), lty=2, col=grey)
@@ -1516,14 +1529,16 @@ plotBh <- function(dmcmc, Bmcmc, Bmsy, xlim, xfld="BH_h", ytype="rel",
 		addBox(x=max(df$x,na.rm=T), y=df$y2, boxcol="red", offset=0.02)
 		rout = scaleVec(xbin, Tmin=base, Tmax=0)
 		drawBars(as.numeric(names(rout)), base=base, rout, col=grey, fill=lucent("green",0.5), width=hbin)
-#browser();return()
+		subtxt = switch(l, 'e'="MSY", 'f'="RMD")
 		legtxt = switch(ytype,
-			'abs' = c(expression(italic(B)[0]), expression(italic(B)[MSY])),
-			'rel' = c(bquote(italic(B)[.(currYr)]/italic(B)[0]), bquote(italic(B)[.(currYr)]/italic(B)[MSY]))
+			'abs' = c(expression(italic(B)[0]), bquote(italic(B)[.(subtxt)])),
+			'rel' = c(bquote(italic(B)[.(currYr)]/italic(B)[0]), bquote(italic(B)[.(currYr)]/italic(B)[.(subtxt)]))
 		)
 		htxt = sub("h","italic(h)",sub("_","~~",xfld))
 		legtxt = c(parse(text=htxt), legtxt)
+#browser();return()
 		legend("topleft", legend=legtxt, pch=c(22,NA,NA), col=c("black","blue","red"), pt.bg=c(lucent("green",0.25),NA,NA), pt.cex=c(3,NA,NA), lty=c(NA,1,1), lwd=c(1,3,3), bty="n", cex=1.5, x.intersp=c(1,1,1), inset=0.025)
+		box()
 		if (png) dev.off()
 	}; eop()  ## end language loop
 }
@@ -1943,14 +1958,9 @@ plotSS.pmcmc <- function(obj, pqs=NULL, xyType="quantBox",
 	fnam   = as.character(substitute(obj))
 
 	## Need to get the various classifications for recdevs (and other parameters) for PJS (RH 230816)
-#browser();return()
 	if (!exists("replist")) {
 		if (exists("central.mpd.dir") && dir.exists(central.mpd.dir)) {
-		#if (exists("central.mpd.dir", envir=sys.frame(-1))) {
-		#	c.mpd.dir = get("central.mpd.dir", envir=sys.frame(-1))
-		#	if (dir.exists(c.mpd.dir)) {
-				assign("replist", SS_output(central.mpd.dir, verbose=FALSE, printstats=FALSE), envir=.GlobalEnv)
-		#	}
+			assign("replist", SS_output(central.mpd.dir, verbose=FALSE, printstats=FALSE), envir=.GlobalEnv)  ## assume PBSsynth package loaded
 		} else {
 			message ("sumtingwong with replist")
 			browser();return()

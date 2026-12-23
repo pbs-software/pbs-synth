@@ -1,4 +1,4 @@
-## =====================================2026-07-15
+## =====================================2026-12-23
 ## SS3 APPENDIX FUNCTIONS (Apps F & G)
 ## -----------------------------------------------
 ## agileDT...............Produce agile decision tables for projections
@@ -7,21 +7,23 @@
 ## getSS.rdevs...........Get reruitment deviations from replist
 ## load_extra_mcmc.......Load extra MCMC information from Report files generated for every sample
 ## makeFSARfigs..........Make figures for the new FSAR
+## plotHCR...............Plot alternative Harvest Control Rules (HCRs)
 ## plotSS.compo..........Make composite figures
 ## plotSS.senso..........Make sensitivity figures
 ## predictRec............Fit rockfish recruitment to environmental indices
+## setControls...........Set controls for one or more stocks while building model results appendix
 ## tabSS.compo...........Make base case tables
 ## tabSS.decision........Make decision tables
 ## tabSS.senso...........Make sensitivity tables
 ## ===============================================
 
-## agileDT------------------------------2026-03-12
+## agileDT------------------------------2026-11-17
 ##  Produce agile decision tables for projections 
 ##  compared to reference points (using function 'findTarget')
 ##  Attempt to exapnd this to single-area models (RH 251024)
 ## ---------------------------------------------RH
 agileDT <- function(compo, currYear=2026, projYear=2036, Ngen=3, gen1=25,
-   area=c("5ABC","3CD","5DE"), cp=paste0("CC.", pad0(1:3,2)), 
+   subarea=c("5ABC","3CD","5DE"), cp=paste0("CC.", pad0(1:3,2)), 
    useRlow=FALSE, RPbase="B0", pdf=FALSE, 
    onepage=TRUE, tables.per.page=3, outnam, sigdig=2 )
 {
@@ -159,6 +161,7 @@ agileDT <- function(compo, currYear=2026, projYear=2036, Ngen=3, gen1=25,
 	} ## end extra area collection
 
 	areas = names(A.collect)
+	narea = length(areas)
 #browser();return()
 
 	B.collect = list()  ## colect various area-specific values
@@ -246,7 +249,8 @@ agileDT <- function(compo, currYear=2026, projYear=2036, Ngen=3, gen1=25,
 			names(Blst)=c("0.2B0","0.32B0","Btrp","Bcurr","0.5B0","0.7B0","0.3Gen","0.5Gen")
 			names(Ulst) = c("utrp","ucurr")
 		}
-		if (ii %in% area) {
+#browser();return()
+		if (ii %in% subarea) {
 			## Use (currYear+1) to get projections because currYear (e.g., 2026) values used endYr catch (e.g., 2025)
 			Btab  = subarray(xavgPJ[,as.character((currYear+1):projYear),,ii,cp,drop=FALSE], ipos=3, inam="B", kpos=c(1,2,5))
 			Utab  = subarray(xavgPJ[,as.character((currYear+1):projYear),,ii,cp,drop=FALSE], ipos=3, inam="u", kpos=c(1,2,5))
@@ -259,7 +263,7 @@ agileDT <- function(compo, currYear=2026, projYear=2036, Ngen=3, gen1=25,
 		if (length(cp)==1 && all(cp=="AC.00"))
 			cvec  = cvec[1]
 		else
-			cvec  = cvec[-1]
+			cvec  = cvec[cp]
 		big.mark = ifelse(is.null(options()$big.mark), ",", options()$big.mark)
 		B.collect[["cvec"]][[ii]] = cvec
 		B.collect[["Cvec"]][[ii]] = Cvec  = formatC(cvec, digits=0, format="f", big.mark=big.mark)
@@ -287,7 +291,6 @@ agileDT <- function(compo, currYear=2026, projYear=2036, Ngen=3, gen1=25,
 			sapply(names(ijURP), function(xx){ URP[jj,,ii,xx] <<- ijURP[[xx]] })
 		} ## end j loop (catch policy)
 	}  ## end i loop (area)
-#browser();return()
 
 	lsum = 0; lout = character(); agile=list()
 	RPT = list(BRP=BRP, URP=URP)  ## list of reference point (decision) tables
@@ -298,7 +301,9 @@ agileDT <- function(compo, currYear=2026, projYear=2036, Ngen=3, gen1=25,
 			dns  = dimnames(prb); dns[[2]] = c("CC(t/y)",dns[[2]])
 			prb2 = array(NA, dim=sapply(dns,length), dimnames=dns)
 			prb2[,-1,] = prb
-			prb2[,1,]  = as.matrix(do.call("cbind", lapply(B.collect$cvec, data.frame, stringsAsFactors=FALSE)))  ## insert catches for each policy by area
+			mcat = as.matrix(do.call("cbind", lapply(B.collect$cvec, data.frame, stringsAsFactors=FALSE)))  ## catches for each policy by area
+			for (m in 1:dim(prb2)[3])
+				prb2[,1,m]  = mcat[rownames(prb2),m]
 			lll = sub("Gen", paste0("B_{0,\\\\text{G}=",Ngen,"}"), 
 				sub("curr", paste0("_{",currYear,"}"), 
 				sub("B0", "B_0", 
@@ -310,17 +315,10 @@ agileDT <- function(compo, currYear=2026, projYear=2036, Ngen=3, gen1=25,
 			lll = paste0("$", lll, "$")
 			lltab = paste0("tabDT.",ll)
 			tabcap = paste0("Probability ", ifelse(any(grepl("^B", dimnames(xtab)$refpt)), "$B_t$ > ", "$u_t$ < "), lll)
-			tex = texArray(prb2, sigdig=sigdig, use.round=T, zero="0", use.row.names=F, name.row.names="", add.header.column=T, new.header=areas, outnam=ll, table.caption=tabcap)
+			tex = texArray(prb2, sigdig=sigdig, use.round=TRUE, zero="0", use.row.names=F, name.row.names="", add.header.column=ifelse(narea==1,FALSE,TRUE), new.header=areas, outnam=ll, table.caption=tabcap, prob=TRUE) ## replace values of 1 with '>0.9'
 			agile[[lltab]] <<- tex
 #browser();return()
 			lout <<- c(lout, paste0(ll, c(".tex","+.tex")))
-			## Aside: Geometry can be changed
-			#texfile = readLines(paste0(ll, "+.tex"))
-			#gline = grep("geometry",texfile)
-			#texfile[gline] = sub("\\]\\{geometry\\}", ", paperheight=3in]{geometry}", texfile[gline])
-			#writeLines(texfile, con="test.tex")
-			#cmd1 = paste0("pdflatex.exe -quiet test.tex")
-			#cmd2 = paste0("latexmk.exe  -c test.tex")
 			if (onepage) {
 				## Collect tex code to display decision tables in one pdf
 				if (l==1) {
@@ -328,7 +326,6 @@ agileDT <- function(compo, currYear=2026, projYear=2036, Ngen=3, gen1=25,
 					onefile = onefile[-length(onefile)]  ## get rid of \\end{document}
 				} else {
 					onefile = c(onefile, ifelse(l%%tables.per.page==1, "\\clearpage", "\\bigskip"), tex$tabfile)
-					#onefile = c(onefile, ifelse(l%%3==1, "\\clearpage", "\\bigskip"), tex$tabfile)
 				}
 			} else {
 				cmd1 = paste0("pdflatex.exe -quiet ", ll, "+.tex")
@@ -342,10 +339,8 @@ agileDT <- function(compo, currYear=2026, projYear=2036, Ngen=3, gen1=25,
 		}  ## end l loop
 	}) ## end lapply through RPT
 
-#browser();return()
-
 	tput(agile) ## save tex table results for use by 'tabSS.decision.r'
-	save("agile", "A.collect", "B.collect", file=paste0(outnam, ".rda"))
+	save("agile", "A.collect", "B.collect", file=paste0("./data/", outnam, ".rda"))
 
 	lout.remove = paste0(lout, collapse=" ")
 	system(command=paste0("rm -f ", lout.remove), intern = TRUE)
@@ -354,7 +349,7 @@ agileDT <- function(compo, currYear=2026, projYear=2036, Ngen=3, gen1=25,
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~agileDT
 
 
-## compMPD -----------------------------2026-04-20
+## compMPD -----------------------------2026-12-23
 ## Compare various MPDs gathered by gatherMPD()
 ## ---------------------------------------------RH
 compMPD <- function( dir=".", type="senso", strSpp="SGR",
@@ -492,7 +487,7 @@ compMPD <- function( dir=".", type="senso", strSpp="SGR",
 				"comparing the base run to ", nrun-1, " sensitivity runs. R~= Run, S~= Sensitivity. ",
 				"Numeric subscripts other than those for $R_0$ and $M$ indicate gear types $g$. ", sen.leg
 			)
-			xtab.sens.pars = xtable(tab.sens.pars, align=paste0("l",paste0(rep("r",nrun),collapse="")),
+			xtab.sens.pars = xtable::xtable(tab.sens.pars, align=paste0("l",paste0(rep("r",nrun),collapse="")),
 				label   = paste0("tab:",prefix,"mpd.pars"), digits = if (exists("formatCatch")) NULL else sigdig,
 				caption = cap.par )
 			xtab.sens.pars.out = capture.output( print(xtab.sens.pars, caption.placement="top",
@@ -570,7 +565,7 @@ compMPD <- function( dir=".", type="senso", strSpp="SGR",
 			)
 #browser();return()
 		
-			xtab.sens.rfpt = xtable(tab.sens.rfpt, align=paste0("l",paste0(rep("r",nrun),collapse="")),
+			xtab.sens.rfpt = xtable::xtable(tab.sens.rfpt, align=paste0("l",paste0(rep("r",nrun),collapse="")),
 				label   = paste0("tab:",prefix,"mpd.rfpt"), digits = if (exists("formatCatch")) NULL else sigdig,
 				caption = cap.rfpt )
 			xtab.sens.rfpt.out = capture.output( 
@@ -599,12 +594,12 @@ compMPD <- function( dir=".", type="senso", strSpp="SGR",
 }
 
 
-## gatherMCMC---------------------------2025-11-06
+## gatherMCMC---------------------------2026-11-05
 ##  Gather MCMCs from base component runs or sensitivity runs
 ## ---------------------------------------------RH
-gatherMCMC <- function( mcdir=".", type="compo", strSpp="SGR",
-   basedir="C:/Users/haighr/Files/GFish/PSARC25/SGR/Data/SS3/SGR2025",
-   vyrs=1933, ryrs=1935:2026, pyrs=2026:2036, valTS=c("SSB","F","Recr","RecrDev"), 
+gatherMCMC <- function( mcdir=".", type="compo", strSpp="WWR",
+   basedir="C:/Users/haighr/Files/GFish/PSARC26/WWR/Data/SS3/WWR2026",
+   vyrs=1933, ryrs=1935:2027, pyrs=2027:2037, valTS=c("SSB","F","Recr","RecrDev"), 
    valRP=c("SSB_MSY","annF_MSY","Dead_Catch_MSY"), debug=FALSE)
 {
 	## -----------------------------------------------
@@ -677,7 +672,6 @@ gatherMCMC <- function( mcdir=".", type="compo", strSpp="SGR",
 		names(LL.used.ex) = c("Index","AF","Recruit","Total")
 		LL.compo = c(run, LL.fleet.ex, LL.used.ex)
 		LL.compo = unlist(LL.compo)
-#browser();return()
 		mclst[[mm]][["LL"]] = LL.compo
 		valLLs[[mm]] = names(LL.compo)  ## collect all names
 
@@ -705,6 +699,7 @@ gatherMCMC <- function( mcdir=".", type="compo", strSpp="SGR",
 			cp = c(cp, paste0(nn,".",sub("^[[:alpha:]]+","",ncps)))
 			mdir = c(mdir, file.path(ndir,ncps))
 		} ## end n loop for CP
+#browser();return()
 		for (n in 1:length(mdir)) {
 			mmm   = mdir[n]
 			ccc   = cp[n]
@@ -790,7 +785,6 @@ gatherMCMC <- function( mcdir=".", type="compo", strSpp="SGR",
 				}
 				mclst[[mm]][["TS"]] = matTS
 			}
-#browser();return()
 
 			## Projection series matrix (average catch and whatever catch policies are available)
 			matPJ = array(NA, dim=c(nmc, length(pyrs), length(valTS)), dimnames=list(sid=ii, yr=pyrs, val=valTS))
@@ -804,6 +798,7 @@ gatherMCMC <- function( mcdir=".", type="compo", strSpp="SGR",
 				}
 			}
 			mclst[[mm]][["PJ"]][[ccc]] = matPJ
+#browser();return()
 
 			## Catch policy matrix
 			matCP = array(NA, dim=c(nmc, length(pyrs)), dimnames=list(sid=ii, yr=pyrs))
@@ -896,7 +891,7 @@ gatherMCMC <- function( mcdir=".", type="compo", strSpp="SGR",
 	## ----- END initial data collection -----
 
 	## Grab parameters across all runs
-	if (strSpp %in% c("CAR","POP","YTR","SGR")) {
+	if (strSpp %in% c("CAR","POP","YTR","SGR","WWR")) {
 		valPA = unique(unlist(valPAs))
 		valPA = c(grep("R0",valPA,value=T), grep("Rdist",valPA,value=T), grep("R0|Rdist|theta",valPA,invert=T,value=T), grep("theta",valPA,value=T))
 		valLL = unique(unlist(valLLs))
@@ -980,7 +975,6 @@ gatherMCMC <- function( mcdir=".", type="compo", strSpp="SGR",
 		use.Btgt = FALSE
 		avgRP[iii,"Bcurr"]  = mcTS[,cyr,"SSB"]
 		avgRP[iii,"B0"]     = mcTS[,1,"SSB"]          ## first year should be 'vyr' (virgin year 1933)
-#if (m==2) {browser();return()}
 		avgRP[iii,"20B0"]   = 0.2 * mcTS[,1,"SSB"]
 		avgRP[iii,"40B0"]   = 0.4 * mcTS[,1,"SSB"]
 		avgRP[iii,"MSY"]    = mcRP[,"Dead_Catch_MSY"]
@@ -994,7 +988,6 @@ gatherMCMC <- function( mcdir=".", type="compo", strSpp="SGR",
 			avgRP[iii,"80Btgt"] = 0.8 * mcRP[,"SSB_Btgt"]
 			avgRP[iii,"40Btgt"] = 0.4 * mcRP[,"SSB_Btgt"]
 		}
-#browser();return()
 		if (Fmethod==1) {
 			## Pope's approximation (discrete) ## Pope's method: check below (not tested)
 			avgRP[iii,"ucurr"] = mcTS[,byr,"F"]
@@ -1952,11 +1945,10 @@ load_extra_mcmc <- function(dir.mcmc=".", dir.extra="./sso",
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~load_extra_mcmc
 
 
-## makeFSARfigs-------------------------2026-06-10
+## makeFSARfigs-------------------------2026-12-18
 ##  Make figures for the new FSAR
 ## ---------------------------------------------RH
-#makeFSARfigs <- function (xTS, xRP, xPJ, years=1935:2024, TAC,
-makeFSARfigs <- function (envo, years=1935:2025, TAC, RPbase="B0",
+makeFSARfigs <- function (envo, years=1935:2026, TAC, RPbase="B0",
    png=F, pngres=400, PIN=c(10,7), lang="e",
    fig.p4=TRUE, fig.snail=FALSE, fig.catch=FALSE, fig.hbar=FALSE, fig.proj=FALSE)
 {
@@ -2031,7 +2023,7 @@ makeFSARfigs <- function (envo, years=1935:2025, TAC, RPbase="B0",
 						png(paste0(fout,".png"), units="in", res=pngres, width=PIN[1], height=PIN[2])
 					}
 					expandGraph(mfrow=c(2,2), mar=c(2.75,3.75,0.5,0.5), oma=c(0,0,0,0), mgp=c(1.75,0.5,0))
-	
+					xleg = ifelse(strSpp %in% c("405","SGR","417","WWR"),0.5,0.95)
 					## Plot 1 : catch (top left)
 					plot(0,0, xlim=range(years), ylim=c(0,max(catch[,a],na.rm=T)), xlab=linguaFranca("Year",l), ylab="", cex.axis=1.0, cex.lab=1.2, las=1)
 					axis(1, at=seq(1935,2025,5), labels=F, tcl=-.3)
@@ -2039,9 +2031,10 @@ makeFSARfigs <- function (envo, years=1935:2025, TAC, RPbase="B0",
 					za = is.element(rownames(catch), years)
 					points(TAC$Year, TAC[,aa], pch= convUTF("\\u{2584}"), col="orange")
 					lines(years, catch[za,a], col=col.area[a], lwd=2)
-					addLegend(ifelse(strSpp %in% c("405","SGR"),0.5,0.95), 0.975, col=c(col.area[a],"orange"), lty=c(1,2), legend=linguaFranca(c(paste0("Catch (", ifelse(Cscale==1000,"kilo",""), "tonnes)"), paste0("TAC (", ifelse(Cscale==1000,"kilo",""), "tonnes)")),l), bty="n", xjust=1, lwd=3, seg.len=3)
+					addLegend(xleg, 0.975, col=c(col.area[a],"orange"), lty=c(1,2), legend=linguaFranca(c(paste0("Catch (", ifelse(Cscale==1000,"kilo",""), "tonnes)"), paste0("TAC (", ifelse(Cscale==1000,"kilo",""), "tonnes)")),l), bty="n", xjust=1, lwd=3, seg.len=3)
 					addLabel(0.05, 0.95, "(A)", cex=1.5, col="black", adj=c(0,1))
-					addLabel(0.05, 0.85, linguaFranca(aa,l), cex=1.5, col=col.area[a], adj=c(0,1))
+					if (ncol(catch)>1)
+						addLabel(0.05, 0.85, linguaFranca(aa,l), cex=1.5, col=col.area[a], adj=c(0,1))
 #browser();return()
 
 					## Plot 2 : biomass relative to Bmsy (top right)
@@ -2066,7 +2059,7 @@ makeFSARfigs <- function (envo, years=1935:2025, TAC, RPbase="B0",
 					lines(years, B.qts[3,], col="gainsboro", lwd=1, lty=1) ## just to add a bit more emphasis
 					lines(years, B.qts[3,], col=col.area[a], lwd=1, lty=3)
 					lines(years, B.qts[2,], col=col.area[a], lwd=2)
-					addLegend(0.95, 0.975, col=c(rep(col.area[a],2),col.refs[2:1]), lty=c(1,3,lty.refs[2:1]), legend=linguaFranca(c("Median relative biomass","90% credibility envelope", "USR","LRP"),l), bty="n", xjust=1, lwd=1.5, seg.len=3)
+					addLegend(0.975, 0.975, col=c(rep(col.area[a],2),col.refs[2:1]), lty=c(1,3,lty.refs[2:1]), legend=linguaFranca(c("Median relative biomass","90% credibility envelope", "USR","LRP"),l), bty="n", xjust=1, lwd=1.5, seg.len=3)
 					addLabel(0.05, 0.95, "(B)", cex=1.5, col="black", adj=c(0,1))
 #browser();return()
 	
@@ -2096,7 +2089,7 @@ makeFSARfigs <- function (envo, years=1935:2025, TAC, RPbase="B0",
 					lines(years, u.qts[3,], col=col.area[a], lwd=1, lty=3)
 					lines(years, u.qts[2,], col=col.area[a], lwd=2)
 					if (useRR) {
-						if (strSpp %in% c("405","SGR"))
+						if (strSpp %in% c("405","SGR","417"))
 							addLegend(0.025, 0.9, col=c(rep(col.area[a],2),col.refs[3]), lty=c(1,3,lty.refs[3]), legend=linguaFranca(c("Median relative exploitation","90% credibility envelope", "RRR"),l), bty="n", xjust=0, lwd=1.5, seg.len=3)
 						else
 							addLegend(0.95, 0.975, col=c(rep(col.area[a],2),col.refs[2]), lty=c(1,3,lty.refs[2]), legend=linguaFranca(c("Median relative exploitation","90% credibility envelope", "RRR"),l), bty="n", xjust=1, lwd=1.5, seg.len=3)
@@ -2118,8 +2111,10 @@ makeFSARfigs <- function (envo, years=1935:2025, TAC, RPbase="B0",
 					lines(years, R.qts[3,], col="gainsboro", lwd=1, lty=1) ## just to add a bit more emphasis
 					lines(years, R.qts[3,], col=col.area[a], lwd=1, lty=3)
 					lines(years, R.qts[2,], col=col.area[a], lwd=2)
-					if (strSpp %in% c("405","SGR")) { xpos=0.025; ypos=0.90; xjust=0 } else { xpos=0.95; ypos=0.975; xjust=1 }
-					addLegend(xpos, ypos, col=c(rep(col.area[a],2)), lty=c(1,3), legend=linguaFranca(c("Median recruitment","90% credibility envelope"),l), bty="n", xjust=xjust, lwd=1.5, seg.len=3)
+					if (strSpp %in% c("405","SGR")) { xpos=0.025; ypos=0.90; xjust=0; yjust=1 }
+					else if (strSpp %in% c("417","WWR")) { xpos=0.30; ypos=0.99; xjust=0; yjust=1 }
+					else { xpos=0.95; ypos=0.975; xjust=1; yjust=1 }
+					addLegend(xpos, ypos, col=c(rep(col.area[a],2)), lty=c(1,3), legend=linguaFranca(c("Median recruitment","90% credibility envelope"),l), bty="n", xjust=xjust, yjust=yjust, lwd=1.5, seg.len=3)
 					addLabel(0.05, 0.95, "(D)", cex=1.5, col="black", adj=c(0,1))
 					if (png) dev.off()
 				}; eop()
@@ -2367,7 +2362,176 @@ makeFSARfigs <- function (envo, years=1935:2025, TAC, RPbase="B0",
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~makeFSARfigs
 
 
-## plotSS.compo-------------------------2026-03-30
+## plotHCR -----------------------------2026-11-20
+##  Base R code for HCR options provided by Gemini;
+##  Visualization provided by Rowan Haigh
+## ------------------------------------------GG|RH
+plotHCR <- function(S_stat=0.70, option=0:4, hcr.cntl=list(  ## DOL 2025
+	S_lrp=0.1, S_usr=0.2, S_trp=0.4,
+	S_high=0.8, S_cap=0.5, S_50=0.25,
+	F_base=0.062, F_max=0.120, F_tiers=c(0.062, 0.090, 0.120) ),
+	S_mcmc=NULL, B_mcmc=NULL,
+	png=FALSE, pngres=400, PIN=c(10,7.5), lang="e" ) ## Gemini's default list for DOL
+{
+	## Subfunctions ---------------------
+	## S = Stock status
+	calc_hcr <- function(S, option, hcr.cntl) {
+		unpackList(hcr.cntl)
+		if (!option %in% 0:4) {
+			stop("'option' must be an integer from 0 to 4")
+		}
+		F_out <- numeric(length(S))
+
+		# Option 0: DFO Precautionary Approach (Piecewise Linear)
+		if (option == 0) {
+			F_out <- ifelse(
+				S <= S_lrp, 0,
+				ifelse(S <= S_usr, F_base * (S - S_lrp) / (S_usr - S_lrp),
+					F_base) ) 
+		}
+		# Option 1: Progressive / Ramped HCR (Piecewise Linear)
+		if (option == 1) {
+			F_out <- ifelse(
+				S <= S_lrp, 0,
+				ifelse(S <= S_usr, F_base * (S - S_lrp) / (S_usr - S_lrp),
+					ifelse(S <= S_trp, F_base,
+						ifelse(S < S_high, F_base + (F_max - F_base) * (S - S_trp) / (S_high - S_trp),
+							F_max)))
+			)
+		}
+		# Option 2: Multi-Step / Tiered HCR (Step Function)
+		if (option == 2) {
+			if (length(F_tiers) != 3) stop("'F_tiers' must be a numeric vector of length 3.")
+			F_out <- ifelse(
+				S <= S_lrp, 0,
+				ifelse(S < S_usr, F_tiers[1] * (S - S_lrp) / (S_usr - S_lrp),
+					ifelse(S < S_trp, F_tiers[1],
+						ifelse(S < S_high, F_tiers[2],
+							F_tiers[3])))
+			)
+		}
+		# Option 3: Asymptotic / Concave HCR (Michaelis-Menten)
+		if (option == 3) {
+			if (is.na(S_50))
+				S_50 = S_lrp + (S_usr - S_lrp) * (F_max/F_base - 1)
+			F_out <- ifelse(
+				S <= S_lrp, 0,
+				F_max * ((S - S_lrp) / ((S_50 - S_lrp) + (S - S_lrp)))
+			)
+		}
+		# Option 4: Constant Catch Cap at High Biomass (Hyperbolic Decay)
+		if (option == 4) {
+			F_out <- ifelse(
+				S <= S_lrp, 0,
+				ifelse(S <= S_usr, F_base * (S - S_lrp) / (S_usr - S_lrp),
+					ifelse(S <= S_cap, F_base,
+						F_base * (S_cap / S)))
+			)
+		}
+		return(F_out)
+	}
+	# 1. Evaluate at your 2026 Dover Sole median stock status (S = 0.70)
+	F.out = sapply(0:4, function(opt) calc_hcr(S=S_stat, option=opt, hcr.cntl=hcr.cntl) )[option+1]
+	unpackList(hcr.cntl)
+
+	# 2. Plot all four curves across stock status (0 to 1.2)
+	if (!is.null(S_mcmc)) {
+		xlim = c(0, round(max(S_mcmc),1) )
+	} else {
+		xlim=c(0, 1.2)
+	}
+	S_grid <- seq(0, xlim[2], by = 0.005)
+	cols   <- c("black", "#1b9e77", "#d95f02", "#7570b3", "#e7298a")[option+1]
+	labels <- c("0: DFO Precautionary Approach", "1: Progressive Ramped", "2: Multi-Step Tiered", "3: Asymptotic (Concave)", "4: Constant Catch Cap")[option+1]
+	ltys   <- c(1,2,3,4,5)[option+1]
+	lwds   <- c(4, rep(2,4))[option+1]
+
+	fout.e = "Alt-HCRs-WWR"
+	for (l in lang) {
+		changeLangOpts(L=l)
+		fout = switch(l, 'e' = paste0("./english/",fout.e), 'f' = paste0("./french/",fout.e) )
+		if (png) {
+			clearFiles(paste0(fout,".png"))
+			png(paste0(fout,".png"), width=PIN[1], height=PIN[2], units="in", res=pngres) 
+		}
+		expandGraph(mar=c(3,3.2,2,1), mgp=c(2,0.5,0))
+		plot(S_grid, calc_hcr(S_grid, option=option[1], hcr.cntl=hcr.cntl), type="l", lty=ltys[1], lwd=lwds[1], col=cols[1],
+			xlim=xlim, ylim=c(0, F_max + 0.01), xlab="Stock Status (B / B0)", 
+			ylab="Exploitation Rate", main="Alternative HCR Formulations", cex.axis=1.2, cex.lab=1.5, cex.main=1.5) ## "Fishing Mortality Limit (F)"
+
+		if (length(option) > 1) {
+			for (i in 2:length(option)) {
+				lines(S_grid, calc_hcr(S_grid, option=option[i], hcr.cntl=hcr.cntl), lty=ltys[i], lwd=lwds[i], col = cols[i])
+			}
+		}
+		if (is.null(S_mcmc))
+			text(rep(S_stat,length(option)), F.out, labels=paste0("F=", sprintf("%#.3g", F.out)), cex=1, adj=c(-0.15, -0.35))
+	
+		# Add reference lines matching your original figure
+		abline(h = F_base, lty = 3, col = "black")
+		#abline(v = c(S_lrp, S_usr), lty = 2, col = "gray40")
+		segments(x0=c(S_lrp,NA,S_usr), y0=c(0,NA,0), x1=c(S_lrp,NA,S_usr), y1=c(F_base,NA,F_base), lty=c(2,0,5), col=.colBlind[c("redpurple",NA,"bluegreen")], lwd=2)
+		text(x=S_lrp, y=par()$usr[3] + 0.015*diff(par()$usr[3:4]), labels=paste0("LRP=",S_lrp), cex=1, adj=c(0.8,0.5), col=.colBlind["redpurple"], font=2)
+		text(x=S_usr, y=par()$usr[3] + 0.015*diff(par()$usr[3:4]), labels=paste0("USR=",S_usr), cex=1, adj=c(0.2,0.5), col=.colBlind["bluegreen"], font=2)
+		legend("topleft", legend=labels, inset=0.025, seg.len=3,
+			col=c(cols), lty=c(ltys), lwd=c(lwds), bty="n")
+	
+		if (!is.null(S_mcmc)) {
+			addBox <- function(S_med, F.out, Ftext, adj=c(-0.05, -0.35), cex=1) {
+				# 1. Coordinates & adjustment
+				x <- rep(S_med, length(option))
+				y <- F.out
+				# 2. Text dimensions (pass cex so measurements match)
+				w <- strwidth(Ftext, cex = cex)
+				h <- strheight(Ftext, cex = cex)
+				
+				# 3. Exact bottom-left corner of the text given adj
+				x0 <- x - adj[1] * w
+				y0 <- y - adj[2] * h
+				# 4. Small padding around the text
+				px <- strwidth("M", cex = cex) * 0.2
+				py <- strheight("M", cex = cex) * 0.25
+				# 5. Draw background box, then text
+				rect(x0 - px, y0 - py, x0 + w + px, y0 + h + py, 
+				     col = adjustcolor("white", alpha.f = 0.85), border = NA)
+			}
+			S_med =  median(S_mcmc, na.rm=T)
+			B_med =  median(B_mcmc, na.rm=T)
+			abline(v=S_med, lty=1, lwd=2, col="black")
+			yoff   = par()$usr[3] + 0.015*diff(par()$usr[3:4])
+			text(x=S_med, y=yoff, labels=paste0(sprintf("%#.3g", S_med), "(median)"), pos=4, cex=1)
+			uvals = sprintf("%#.3g", F.out[option+1])
+			Cvals = prettyNum(round(B_med*F.out[option+1]), big.mark = ",")
+			Ftext = as.expression(Map(function(u, c) {
+				bquote({u == .(u)} %->% {C == .(c) ~ t})
+			}, uvals, Cvals))
+			addBox(S_med, F.out, Ftext)
+			#Ftext = bquote(u == .(uvals) %->% C == .(Cvals) * t)
+			#Ftext = bquote(u == .(uvals) ~ %->% ~ C == .(Cvals) * t)
+			text(rep(S_med,length(option)), F.out, labels=Ftext, cex=1, adj=c(-0.05, -0.35))
+			#paste0("u=", sprintf("%#.3g", F.out[option+1]), " : C=", prettyNum(round(B_med*F.out[option+1]), big.mark = ","))
+			#Ftxt = paste0("u=", sprintf("%#.3g", F.out[option+1]), " : C=", prettyNum(round(B_med*F.out[option+1]), big.mark = ","))
+
+			# Scale bar heights so max height equals 0.035 on the F y-axis
+			h <- hist(S_mcmc, nclass=50, plot=FALSE)
+			scaled_counts <- (h$counts / max(h$counts)) * 0.04
+			rect(
+				xleft = h$breaks[-length(h$breaks)],
+				ybottom = 0,
+				xright = h$breaks[-1],
+				ytop = scaled_counts,
+				col = rgb(0.5, 0.5, 0.5, alpha = 0.25),
+				border = "grey60"
+			)
+		}
+		box(lwd=1)
+		if (png) dev.off()
+	}; eop()
+}
+##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~plotHCR
+
+
+## plotSS.compo-------------------------2026-11-11
 ## Make Composite Figures
 ## ---------------------------------------------RH
 #plotSS.compo <- function(compo, spp.code="SGR", istock="3area", 
@@ -2415,8 +2579,7 @@ plotSS.compo <- function(envo,
 		P.run.num   = rep(1:length(P.run.nmc), P.run.nmc)
 		use.run.rwt = is.element(P.runs, P.run.ord) ## default use all runs but a subset might be used for management advice
 	
-		catpol3 = NULL #c("AC.00")  ## SGR 202%: 1500t; use this when CC policies have not yet been run.
-		catpol3 = c("CC.01","CC.03","CC.09")  ## SGR 2025: 0, 1500, 3000t
+		catpol3 = c("CC.01","CC.05","CC.11")  ## WWR 2026: 0, 2500, 4000t
 		#catpol3 = NULL ## comment this out when you have catch policies
 		#proYrs = .su(c(currYear, proYrs))
 
@@ -2425,7 +2588,7 @@ if (sumting) {
 
 		## Envelope plots
 		## (RH 251001) add utumsy as an envelope plot rather than a quantile boxplot
-		for (epar in c("Bt","BtB0","ututrp")[1:3]) {#[1:3]) {
+		for (epar in c("Bt","BtB0","ututrp")[2]) {#[1:3]) {
 			.flush.cat(epar, " envelope","\n", sep="")
 			elab = switch(epar, 
 				'Bt'     = expression(paste("Spawning biomass   ", group("(",italic(B)[italic(t)],")"))),
@@ -2455,15 +2618,18 @@ if (sumting) {
 					catpol  = NULL
 					ncatpol = 1
 				} else {
+#browser();return()
 					catpol  = areaPJ.swap[[epar]]
 					catpol  = lapply(catpol, function(x){x[,,catpol3]})  ## NA if just AC.01
 					ncatpol = length(catpol3)
 				}
 				outnam = paste0(prefix, "compo.", epar, ".", ifelse(ncatpol==1,"AC","CC") )
-				plotSS.pmcmc(obj=areaTS.swap[[paste0(epar,".mcmc")]], pqs=tcall(quants5), yrs=modYrs, pyrs=proYrs, lang=lang, cex.axis=ifelse(length(areaTS)==1,1.2,1), cex.lab=ifelse(length(areaTS)==1,1.5,1.2), yLab=elab, outnam=outnam, xyType="envelope", ptypes=ptypes, catpol=catpol, refpts=refpts, gmu==(epar!="Bt"))
+				plotSS.pmcmc(obj=areaTS.swap[[paste0(epar,".mcmc")]], pqs=tcall(quants5), yrs=modYrs, pyrs=proYrs, lang=lang, cex.axis=ifelse(length(areaTS)==1,1.2,1), cex.lab=ifelse(length(areaTS)==1,1.5,1.2), yLab=elab, outnam=outnam, xyType="envelope", ptypes=ptypes, catpol=catpol, refpts=refpts, gmu==(epar!="Bt"), yaxt="n")
+				ymca()  ## Add y-axis with big.marks
 			}
 		} ## end epar (envelope plots)
-#browser();return()
+browser();return()
+
 		## Quantile box plots
 		for (epar in c("ut","Rt")) { #,"utumsy"
 			.flush.cat(epar, " quantile plot","\n", sep="")
@@ -2482,25 +2648,24 @@ if (sumting) {
 				areas = sub("CST","BC",names(areaTS))
 				areaPJ.swap = swapList(areaPJ)
 				areaTS.swap = swapList(areaTS)
-				plotSS.pmcmc(areaTS.swap[[paste0(epar,".mcmc")]], yrs=modYrs, pyrs=proYrs, lang=lang, cex.axis=ifelse(length(areaTS)==1,1.2,1), cex.lab=ifelse(length(areaTS)==1,1.5,1.2), yLab=elab, outnam=paste0(prefix,"compo.",epar), xyType="quantBox", ptypes=ptypes, refpts=refpts)
+				plotSS.pmcmc(areaTS.swap[[paste0(epar,".mcmc")]], yrs=modYrs, pyrs=proYrs, lang=lang, cex.axis=ifelse(length(areaTS)==1,1.2,1), cex.lab=ifelse(length(areaTS)==1,1.5,1.2), yLab=elab, outnam=paste0(prefix,"compo.",epar), xyType="quantBox", ptypes=ptypes, refpts=refpts, yaxt="n")
+				ymca()  ## Add y-axis with big.marks
 			}
 		}
 #browser();return()
-	
+
 		## Recruitment deviations (quantile boxes)
 		.flush.cat("Rtdev boxes","\n")
 		if (!is.null(dim(Rtdev.mcmc)))
 			Rtdev.mcmc = list(BC=Rtdev.mcmc)
 		#area.names = "BC"; narea = 1  ## can only be coastwide if multi-area model (at least for now)
-#browser();return()
 		plotSS.pmcmc(Rtdev.mcmc, yrs=modYrs, pyrs=proYrs, lang=lang, cex.axis=1.2, cex.lab=1.5, yLab=expression(paste("Recruitment deviations ", group("(",delta~italic(R)[italic(t)],")"))), outnam=paste0(prefix,"compo.Rtdev"), ptypes=ptypes, refpts=list(USR=0), gmu=FALSE, yLim=c(-2.75,3.5))
+#browser();return()
 
-} ## end sumting
-
-		if (strSpp=="405" && istock=="3area")
-			base.lab = sub("B([0-9])", "A\\1", base.lab)  ## change 3area label from base (B) to alternative (A)
 		## Plot MCMC diagnostics select parameters for each component run
 		## --------------------------------------------------------------
+		if (strSpp=="405" && istock=="3area")
+			base.lab = sub("B([0-9])", "A\\1", base.lab)  ## change 3area label from base (B) to alternative (A)
 		for (i in c(1)){
 			ii   = P.names[i]
 			iii  = gsub("[_|[:space:]]","",ii)
@@ -2697,8 +2862,11 @@ if (sumting) {
 
 		out = compBmsy(Bspp=Bbase, spp=L1, boxwidth=0.5, medcol=medcol, boxfill=boxfill, boxlim=boxlim, whisklwd=2, staplelwd=3, Mnams=Mnams[bord], width=9, height=6, figgy=eval(parse(text=mess)), pngres=pngres, spplabs=F, t.yr=currYear, left.space=8, top.space=0.5, fout=paste0(prefix,"compo", ifelse(Ubase>=1,".stock.","."), "status"), calcRat=F, lang=lang, ratios=switch(RPbase, 'BMSY'=c(0.4,0.8), 'B0'=c(0.2,0.32)), refpt=switch(RPbase, 'BMSY'="MSY", 'B0'=0)  )
 #browser();return()
+		createTdir()
+		save("Bbase","L1","medcol","boxfill","boxlim","Mnams","bord","mess","RPbase", file=paste0("./data/Bbase.for.FSAR.", istock, ".rda"))
 
-		save("Bbase","L1","medcol","boxfill","boxlim","Mnams","bord","mess","RPbase", file=paste0("Bbase.for.FSAR.", istock, ".rda"))
+} ## end sumting
+
 
 
 		## Make quantile plots of component-run parameters and quantities
@@ -2767,7 +2935,6 @@ if (sumting) {
 				}
 			}
 			xlim = range(1:nchains)+c(-0.75,0.75)
-	#browser();return()
 	
 			fout = fout.e = paste0(prefix,"compo.pars.qbox")
 			for (l in lang) {  ## could switch to other languages if available in 'linguaFranca'.
@@ -2781,7 +2948,7 @@ if (sumting) {
 					}
 					pflds  = setdiff(colnames(P.pars), "sumting")
 					#pflds  = c("q_6",pflds)
-					if (spp.code %in% c("YTR","SGR"))
+					if (spp.code %in% c("YTR","SGR","WWR"))
 						xfac = paste0("c", 1:nchains)  ## for chains of YTR and SGR
 					else
 						xfac = paste0("B",names(run.num[use.num]))
@@ -2860,15 +3027,15 @@ if (sumting) {
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~plotSS.compo
 
 
-## plotSS.senso-------------------------2026-07-14
+## plotSS.senso-------------------------2026-11-11
 ## Make Sensitivity Figures
 ## ---------------------------------------------RH
-plotSS.senso <- function(envo, #senso, spp.code="SGR", istock="SGR",
+plotSS.senso <- function(envo,
 	subset=NULL, redo.figs=FALSE, redo.panels=FALSE,
 	ptypes, lang, pngres=400, PIN=c(9,9),
 	useRlow=FALSE)
 {
-	vomit <- function() { gc(verbose=FALSE); while ("ee" %in% search()) detach(ee) }; #resetGraph() }
+	vomit <- function() { gc(verbose=FALSE); eop(); while ("ee" %in% search()) detach(ee) }; #resetGraph() }
 	on.exit( vomit() )
 	ici = lenv()  ## local function environment
 
@@ -2884,7 +3051,7 @@ plotSS.senso <- function(envo, #senso, spp.code="SGR", istock="SGR",
 		sen.fig     = "senso."
 		Nsenso      = length(sen.run.num)
 		all.run.num = c(exp.run.num, sen.run.num)
-		## Provide 15 colours and line types
+		## Provide 15 colors and line types
 		col.senso   = c("green4", "blue", "red", "purple", "orange", "skyblue", "gold3", "darkolivegreen", "lightseagreen", "hotpink", "brown", "cyan", "tomato", "chartreuse3", "darkorchid1") # 
 		lty.senso   = c("22", "44", "66", "13", "73", "1551", "1343", "2262", "3573", "654321", "12345678", "88", "17", "5937", "9876")
 		col.senso   = rep(col.senso, Nsenso)[1:Nsenso]
@@ -2910,11 +3077,16 @@ plotSS.senso <- function(envo, #senso, spp.code="SGR", istock="SGR",
 			bad    = c("HBLL","DM\\_theta")
 			idx    = 3   ## number of strings separated by "." in rownames of PA
 		}
+		if (spp.code=="WWR") {
+			fleets = c("TRAWL_BC", "WCHG", "QCS", "WCVI")
+			good   = c("^(M_|M1_|M2_)Female", "^(M_|M1_|M2_)Male", "BH\\_h", "LN\\(R0\\)",  paste0("mu.+",fleets), paste0("varL.+",fleets), paste0("Delta.+",fleets))
+			bad    = c("DM\\_theta", "LnQ.+" ) #paste0("LnQ.+",fleets) )
+			idx    = 3   ## number of strings separated by "." in rownames of PA
+		}
 		## This is a mess I will have to sort later
 #print(istock)
 #if (istock=="3area") {browser();return()}
 		PA.mpd  = mergePA(smpdPA, good=good, bad=bad, idx=idx)
-#browser();return()
 		PA.mcmc = mergePA(senPA, good=good, bad=bad, idx=idx)
 		#unpackList(PA.list, scope="L")
 		S.mpd = PA.mpd[["PA"]]
@@ -2938,50 +3110,54 @@ plotSS.senso <- function(envo, #senso, spp.code="SGR", istock="SGR",
 		modYrsChar  = as.character(modYrs)
 		## Diagnostics for select parameters
 		P.names     = colnames(senPA) ## parameter names
-		#S.mpd       = senPA #smpdPA; storage.mode(S.mpd)="double"     ## For some reason, this matrix is stored as a list (maybe due to NA values?)
-		S.runs      = as.numeric(sapply(strsplit(rownames(senPA),"\\."),function(x){x[1]})) ## vector of Runs
+		## vector of Runs (need to incorporate version)
+		S.runs      = sapply(strsplit(rownames(senPA),"\\."), function(x){
+			run = as.numeric(x[1])
+			ver = as.numeric(gsub("[a-z]","",x[3]))
+			return(run + ver/10)
+		})
 		#S.run.rwt   = sapply(strsplit(rownames(senPA),"\\."),function(x){paste0(x[1],".",x[2],".",x[3])}) ## vector of Runs and Rwts and ver
-		S.run.rwt   = sapply(strsplit(rownames(senPA),"\\."),function(x,i){
-			paste0(x[1:i], collapse=".")
-		}, i=ifelse(spp.code=="POP",2,3)) ## vector of Runs and Rwts and ver ## but POP does not have ver
+		S.run.rwt   = sapply(strsplit(rownames(senPA),"\\."),function(x,i){ paste0(x[1:i], collapse=".") }, i=ifelse(spp.code=="POP",2,3)) ## vector of Runs and Rwts and ver ## but POP does not have ver
 		S.run.ord   = unique(S.runs)                           ## unique Run numbers (1st is central run)
 		S.run.nmc   = table(S.runs)[as.character(S.run.ord)]   ## vector of sensitivity runs ordered
 	
-		S.num = match(S.run.ord[-1],sen.run.num)  ## Sensitivity numbers according to control file
-		S.run.num = rep(c(0,S.num), S.run.nmc)  ## 1st run is Central Run (include in gatherMCMC senso)
-		#S.run.num   = rep(1:length(S.run.nmc), S.run.nmc) - 1  ## 1st run is Central Run (include in gatherMCMC senso)
+		S.num = match( S.run.ord[-1],  as.numeric(paste(sen.run.num, gsub("[a-z]","",sen.ver.num), sep=".")) )  ## Sensitivity numbers according to control file
+		S.run.num = rep(c(0, S.num), S.run.nmc)  ## 1st run is Central Run (include in gatherMCMC senso)
 		CRS.num      = unique(S.run.num)
-	#browser();return()
 		## Look into subsetting later
 		use.run.rwt = unique(S.run.rwt)
 		#is.element(P.runs, P.run.ord) ## default use all runs but a subset might be used for management advice
 	
 		## Create Sensitivity labels
-		S.prefix    = paste0("S",pad0(CRS.num,2)," (R", pad0(S.run.ord,2) ,") ")
+		#S.prefix    = paste0("S",pad0(CRS.num,2)," (R", gsub("\\.", "v", sprintf("%04.1f", S.run.ord)) ,") ")
+		S.prefix <- sprintf("S%02d (R%02dv%.0f) ", CRS.num, floor(S.run.ord), (S.run.ord %% 1) * 10)  ## Gemini's trickery
+		## Gemini (if run version > 9) : formatC ensures a minimum of 2 digits before the decimal, but keeps variable decimals
+		#run_strings <- formatC(S.run.ord, width = 4, flag = "0", digits = 2, format = "f", drop0trailing = TRUE)
+		#S.prefix <- sub("\\.", "v", sprintf("S%02d (R%s) ", CRS.num, run_strings))
+
 		if (is.penso) {
 			S.prefix    = paste0("A",pad0(CRS.num,1)," (R", pad0(S.run.ord,2) ,") ")
 		}
 		iCR         = grep( sub("\\.v[0-9]+[a-z]", "", exp.run.rwt), unique(B.index) )
-		S.prefix[1] = paste0("B",iCR, " (R", strsplit(exp.run.rwt,"\\.")[[1]][1], ") ")
+		S.prefix[1:NrefM] <- paste0("B", 1:NrefM, sub("^S00", "", S.prefix[1:NrefM]))
 		S.labels    = paste0(S.prefix, gsub("\\_"," ", c("Base Run",sen.lab[S.num])))  ## Central Run if using a composite
 		S.labels    = sub("\\\\pc", "%", S.labels)  ## just in case  wtf?  maybe reverse the subsitution (leave for now)
 		if (strSpp=="405" && istock=="3area")
 			S.labels = sub("Base","Alternative",sub("B([0-9])", "A\\1", S.labels))  ## SGR 2025 change 3area label from base (B) to alternative (A)
 
-	#browser();return()
-	
 		## Function 'calcQs' now available in 'util.Funs.r'
+		## calcQs does not work if code interrupted in french mode: reset language using eop()
+#browser();return()
 		P.qnts = calcQs(senPA, ivec=S.run.rwt, ovec=S.run.ord)
 		B.qnts = calcQs(senTS[,,"Bt"], ivec=S.run.rwt, ovec=S.run.ord)
 		D.qnts = calcQs(senTS[,,"BtB0"], ivec=S.run.rwt, ovec=S.run.ord)
 		U.qnts = calcQs(senTS[,,"ut"], ivec=S.run.rwt, ovec=S.run.ord)
 		R.qnts = calcQs(senTS[,,"Rt"], ivec=S.run.rwt, ovec=S.run.ord)
 		RD.qnts = calcQs(senTS[,,"Rtdev"], ivec=S.run.rwt, ovec=S.run.ord)
-	#browser();return()
 	
 		L1 = if (spp.code %in% c("REBS")) istock else spp.code  ## RH 200416
 
-sumting=F
+sumting=T
 if (sumting) {
 
 		## Diagnostics for select parameters
@@ -3015,7 +3191,7 @@ if (sumting) {
 					} ## end p (ptypes) loop
 				}; eop()
 #browser();return()
-	
+
 				nchains   = 8
 				col.trace = rep(rev(c("red", "blue", "black", "green", "orange", "purple", "brown", "pink")), nchains)[1:nchains]
 				fout.e = paste0(prefix, sen.fig, ii, ".chains")
@@ -3043,6 +3219,7 @@ if (sumting) {
 					fout = switch(l, 'e' = paste0("./english/",fout.e), 'f' = paste0("./french/",fout.e) )
 					colnames(P.ii) = switch(l, 'e'=colnames.e, 'f'=colnames.f)
 					for (p in ptypes) {
+#browser();return()
 						if (p=="eps") postscript(paste0(fout,".eps"), width=8, height=8, horizontal=FALSE,  paper="special")
 						else if (p=="png") {
 							clearFiles(paste0(fout,".png"))
@@ -3053,7 +3230,7 @@ if (sumting) {
 					} ## end p (ptypes) loop
 				}; eop()
 			}
-		}
+		} ## end redo.figs
 #browser();return()
 
 sumtingmore=F
@@ -3113,7 +3290,8 @@ if (sumtingmore) {
 				'CAR'=1:6,
 				'POP'=c(1,5:8,11,14,17,20),
 				'YTR'=1:8,
-				'SGR'=switch(istock, '3area'=c(1:6,8:13), 'coast'=c(1:4,5:9))
+				'SGR'=switch(istock, '3area'=c(1:6,8:13), 'coast'=c(1:4,5:9)),
+				'WWR'=c(1:8)
 			) 
 #browser();return()
 			if (is.penso){
@@ -3129,7 +3307,6 @@ if (sumtingmore) {
 					for (i in colnames(P.penso)[4:9]) {
 						ii  = sub("^mu_","",i)
 						iii = grep(ii, colnames(P.cent.sens))
-	#browser();return()
 						P.penso[,i] = apply(P.cent.sens[,iii,drop=F], 1, sum, na.rm=T)
 					}
 					## Get rid of artifical zeroes created by appply 
@@ -3145,7 +3322,6 @@ if (sumtingmore) {
 			## $val
  			##  [1] "Bcurr"  "B0"     "20B0"   "40B0"   "MSY"    "Bmsy"   "40Bmsy" "80Bmsy" "Ytgt"    "Btgt"    "80Btgt"  "40Btgt" 
 			## [13] "ucurr"  "Fcurr"  "umsy"   "Fmsy"   "utgt"    "Ftgt"
-#browser();return()
 			useRP = apply(senRP,2,function(x){!all(is.na(x))})
 			Q.cent.sens   = switch(RPbase,
 				'BMSY' = data.frame(
@@ -3175,8 +3351,8 @@ if (sumtingmore) {
 				)
 			)  ## end switch RPbase
 			if (RPbase=="B0") {
-				if (useRP["Ytgt"]) Q.cent.sens = data.frame(Q.cent.sens, Ytrp = senRP[,"Ytgt"])   ## SGR 2025: not common to all runs
-				if (useRP["utgt"]) Q.cent.sens = data.frame(Q.cent.sens, Utrp = senRP[,"utgt"], Ucurr.Utrp = senRP[,"ucurr"]/senRP[,"utgt"])   ## SGR 2025: not common to all runs
+				if (useRP["Ytgt"]) Q.cent.sens = data.frame(Q.cent.sens, Ytrp = senRP[,"Ytgt"])
+				if (useRP["utgt"]) Q.cent.sens = data.frame(Q.cent.sens, Utrp = senRP[,"utgt"], Ucurr.Utrp = senRP[,"ucurr"]/senRP[,"utgt"])
 			}
 #browser();return()
 
@@ -3186,7 +3362,7 @@ if (sumtingmore) {
 				gsub("Ucurr",paste0("U",currYear-1), 
 				gsub("Bcurr",paste0("B",currYear), names(Q.cent.sens)))))
 	
-			if (spp.code %in% c("BOR","WWR")) {  ## this code seems to be old so will change without guarantee of compatibility
+			if (spp.code %in% c("BOR")) {  ## this code seems to be old so will change without guarantee of compatibility
 				P.pars = senPA[,c("R_0","h","q_1","mu_1","q_7","mu_7")]
 			} else if (spp.code %in% c("REBS")) {
 				if (istock=="BSR")
@@ -3288,19 +3464,17 @@ if (sumtingmore) {
 			}; eop()
 		}
 #browser();return()
-} ## sumting
 
 		## Make plots of median trajectories
 		## ---------------------------------
 		ii   = as.character(startYear:currYear)
-		bb   = list('Bt'=B.qnts, 'BtB0'=D.qnts, 'U'=U.qnts, 'R'=R.qnts, 'RD'=RD.qnts)[2]
+		bb   = list('Bt'=B.qnts, 'BtB0'=D.qnts, 'U'=U.qnts, 'R'=R.qnts, 'RD'=RD.qnts)[1:5]  ## subset for debugging
 		bdat = lapply(bb,function(x){
 			sapply (x, function(y){
 				#if (!any(grepl("50", rownames(y)))) {browser();return()}
 				yyy = rep(NA,length(ii)); names(yyy)=ii
 				yy  = y[grep("50%", rownames(y)),]
 				yyy[names(yy)] = yy
-	#browser();return()
 				return(yyy)
 			})
 		})
@@ -3311,7 +3485,7 @@ if (sumtingmore) {
 	
 		#so("plotTraj.r","awatea")
 		if (redo.figs) {
-			traj.names = c("Bt","BtB0","U","R","RD")##[1:2] for les figs de french
+			traj.names = c("Bt","BtB0","U","R","RD")
 			Ntraj = length(traj.names)
 	
 			for (k in 1:Ntraj){
@@ -3326,12 +3500,12 @@ if (sumtingmore) {
 				x     = as.numeric(rownames(traj))
 				xlim  = range(x)
 				ylim = range(traj,na.rm=TRUE)
-				if (spp.code %in% c("SGR","YTR","POP")) {
+				if (spp.code %in% c("POP","YTR","SGR","WWR")) {
 					y0=ifelse(kk=="RD",F,T);   if (y0) ylim[1] = 0; if (kk=="RD") ylim[1]=-2; if (kk=="BtB0") ylim[1]=0;# if (kk=="Bt") ylim[2]=21000 #1.1*ylim[2]
 					logR=F; if (kk=="R" && logR) ylim[1]=1
-				} else if (spp.code=="CAR") {
+				} else if (spp.code %in% c("CAR")) {
 					y0=ifelse(kk=="RD",F,T);   if (y0) ylim[1] = 0; if (kk=="RD") ylim[1]=-0.5; if (kk=="BtB0") ylim[1]=0; if (kk=="Bt") ylim[2]=21000 #1.1*ylim[2]
-				} else if (spp.code=="YMR") {
+				} else if (spp.code %in% c("YMR")) {
 					y0=ifelse(kk=="RD",F,T);   if (y0) ylim[1] = 0; if (kk=="RD") ylim[1]=-3; if (kk=="BtB0") ylim[1]=-0.2; if (kk=="Bt") ylim[2]=50000 #1.1*ylim[2]
 				}
 				## tcol and legtxt need to be reset inside language loop because they are altered when bdat is supplied
@@ -3349,9 +3523,10 @@ if (sumtingmore) {
 							png(paste0(fout,".png"), units="in", res=pngres, width=PIN[1], height=PIN[2])
 						}
 						par(mfrow=c(1,1), mar=c(3,3.5,1,0), oma=c(0,0,0,1), mgp=c(2,0.5,0))
-						plot(0,0,xlim=xlim,ylim=ylim,type="n",xlab="",ylab="",log=ifelse(kk=="R"&&logR,"y",""))
+						plot(0,0, xlim=xlim, ylim=ylim, type="n", yaxt="n", xlab="", ylab="", log=ifelse(kk=="R"&&logR,"y",""), cex.axis=1.2)
 						axis(1,at=intersect(seq(1900,2500,5),x),labels=FALSE,tcl=-0.2)
 						axis(1,at=intersect(seq(1900,2500,10),x),labels=FALSE)
+						ymca()  ## add the y-axis
 						if (kk %in% c("BtB0")) {
 							abline(h=c(0.2,0.32,0.4), lty=c(5,4,3), col=.colBlind[c("redpurple","bluegreen","blue")], lwd=2)
 							text(rep(xlim[1],3), c(0.2,0.32,0.4), labels=linguaFranca(c("LRP", "USR", "TRP"),l), pos=3, cex=0.9, font=2, col=.colBlind[c("redpurple","bluegreen","blue")])
@@ -3371,7 +3546,17 @@ if (sumtingmore) {
 						#mtext(linguaFranca(ylabs[[jj]],l), side=2, line=1.8, cex=ifelse(Ntraj==1,1.5,1.2))
 						mtext(linguaFranca(ylab,l), side=2, line=1.8, cex=ifelse(Ntraj==1,1.5,1.5))
 						legtxt = gsub("_"," ",legtxt)
-						if (spp.code %in% c("YTR","SGR")) {
+						if (spp.code %in% c("WWR")) {
+							if (kk %in% c("sumting")) {
+								xleg=0.99; yleg=0.99; xjust=1; yjust=1
+							} else if (kk %in% c("BtB0")) {
+								xleg=0.55; yleg=0.98; xjust=0; yjust=1
+							} else if (kk %in% c("U","R","RD")){
+								xleg=0.04; yleg=0.98; xjust=0; yjust=1
+							} else if (kk %in% c("Bt")){
+								xleg=0.04; yleg=0.04; xjust=0; yjust=0
+							}
+						} else if (spp.code %in% c("YTR","SGR")) {
 							if (kk %in% c("sumting")) {
 								xleg=0.99; yleg=0.99; xjust=1; yjust=1
 							} else if (kk %in% c("BtB0")){
@@ -3393,8 +3578,11 @@ if (sumtingmore) {
 							} else {
 								xleg=0.02; yleg=0.01; xjust=0; yjust=0
 							}
+						} else {
+							xleg=0.04; yleg=0.04; xjust=0; yjust=0
 						}
-						addLegend(xleg, yleg, col=tcol, seg.len=5, legend=linguaFranca(legtxt,l), bty="o", box.col="grey", bg=ifelse(kk%in%c("BtB0"),"white","transparent"), xjust=xjust, yjust=yjust, lwd=2, lty=tlty, cex=0.8)
+
+						addLegend(xleg, yleg, col=tcol, seg.len=5, legend=linguaFranca(legtxt,l), bty="o", box.col="grey", bg=ifelse(kk%in%c("BtB0"),"transparent","transparent"), xjust=xjust, yjust=yjust, lwd=2, lty=tlty, cex=0.8)
 						box()
 						if (p %in% c("png","eps")) dev.off()
 					}
@@ -3402,7 +3590,8 @@ if (sumtingmore) {
 #browser();return()
 			}  ## end k loop (Ntraj)
 		}  ## end if redo.figs
-#} ## sumting
+
+} ## sumting
 
 		## Prepare sensitivity runs for function 'compBmsy' (stock status)
 		## ---------------------------------------------------------------
@@ -3428,7 +3617,7 @@ if (sumtingmore) {
 			} else {
 				stop ("'RPbase' specified is not supported")
 			}
-			Bcurr.Brp = Stemp[is.element(Stemp$run, central.run),"BcurrBrp"]
+			Bcurr.Brp = Stemp[is.element(Stemp$run, S.run.ord[1]),"BcurrBrp"]
 			medCR = median(Bcurr.Brp, na.rm=T)
 			Bsens[[L1]][[runlab[1]]] = Bcurr.Brp ## central run from composite for snesitivity comparison
 			for (i in 2:length(S.run.ord[zz])) {
@@ -3472,17 +3661,20 @@ if (sumtingmore) {
 			#	Bspp[[L1]][[paste0(names(Bspp$BOR)[1],"_low")]] = Bspp[[L1]][[1]][Rlow]
 			boxlim    = c(0, max(sapply(Bspp[[L1]],quantile,quants5[5],na.rm=T)) )
 			boxlim[2] = boxlim[2] + diff(boxlim) * 0.04
-			left.space = 
+			left.space = ## (english, french)
 				if (istock %in% c("BCN")) c(7.5,10)
 				else if (istock %in% c("YMR","CAR","POP")) c(12,16)
 				else if (istock %in% c("YTR")) c(13,16)
 				else if (spp.code %in% c("SGR")) c(11,13)
+				else if (spp.code %in% c("WWR")) c(14,17)
 				else c(10,12)
 			rcol =c(.colBlind[c("redpurple","bluegreen")], "blue")  ## for LRP, USR, median
+			## cex.axis changes font size for y-axis labels; cex.lab changes font size for x-axis label
 			out = compBmsy(Bspp=Bsens, spp=L1, boxwidth=0.5, medcol=medcol, boxfill=boxfill, boxlim=boxlim, whisklwd=2, staplelwd=2, Mnams=Mnams[bord], width=9, height=6, figgy=eval(parse(text=mess)), pngres=pngres, spplabs=F, t.yr=currYear, left.space=left.space, top.space=1.25, fout=paste0(prefix, sub("\\.$","",sen.fig), ifelse(Ubase>1,".stock.","."), "status",ifelse(useRlow,"+","")), calcRat=F, lang=lang, rlty=c(4,5,3), rlwd=c(2,2,1), cex.axis=1, cex.lab=1.4, rcol=rcol, ratios=switch(RPbase, 'BMSY'=c(0.4,0.8,medCR), 'B0'=c(0.2,0.32,medCR)), refpt=switch(RPbase, 'BMSY'="MSY", 'B0'=0) )
 #browser();return()
-			save("Bsens","L1","medcol","boxfill","boxlim","Mnams","bord","mess", file=paste0("Bsens.for.", istock, ".rda"))
-		}
+			createTdir()
+			save("Bsens","L1","medcol","boxfill","boxlim","Mnams","bord","mess", file=paste0("./data/Bsens.for.", istock, ".rda"))
+		} ## end redo.figs
 		rm(list=setdiff(ls(),c(keep.pars,"keep.pars")))  ## need to clear the objects in first loop so they don't mask those in second environment
 		detach(ee)
 	} ## end envo loop
@@ -3490,7 +3682,7 @@ if (sumtingmore) {
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~plotSS.senso
 
 
-## predictRec --------------------------2026-04-09
+## predictRec --------------------------2026-12-15
 ##  Fit rockfish recruitment to an environmental index.
 ## ---------------------------------------------RH
 predictRec <- function(rec, indices, mos=1:12,
@@ -3577,7 +3769,7 @@ predictRec <- function(rec, indices, mos=1:12,
 	for (i in 1:length(indices)) {
 		ii = indices[i]
 		mess = c(
-			paste0("load(\"", ii, ".rda\")"),
+			paste0("load(\"./data/", ii, ".rda\")"),
 			paste0("index <- ", ii)
 			#paste0("index <- index[is.element(index$month, ", deparse(mos), "),]")
 		)
@@ -3761,7 +3953,786 @@ predictRec <- function(rec, indices, mos=1:12,
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~predictRec
 
 
-## tabSS.compo--------------------------2026-07-15
+## setControls -------------------------2026-12-17
+## Set control for one or more stocks while
+##  building AppG (model results, formerly AppF)
+## First created from SGR 'set.controls.r' (RH 260716)
+## First 'set.controls' was REBS (RH 200528)
+## Prior to 2020, stock was built in Sweave files
+##  'fsa' = fisheries stock assessment
+## -----------------------------------------------
+setControls <- function(fsa="SGR2025", stospp=c("SGR","SGR"), stolab=c("3area", "coast"), 
+   assyr=2025, appG.dir, clean=FALSE, lang="e")
+{
+	if (missing(appG.dir))
+		stop("Supply a location for the Model Results appendix")
+	if (clean)
+		rm(list=setdiff(ls(all.names=T),c(".First","so","Rcode","qu","Scode")))  ## Start with clean slate
+	ici = lenv() ## remember function environment
+
+	## If in package, don't need to do these requires:
+	#require(PBStools)
+	#require(xtable)
+	#require(r4ss)
+	options(scipen=10)  ## for displaying 10 decimal places before switching to scientific display
+
+	## For the Sweave, choose only one language even though some plots will be made in both.
+	tput(lang)  ## 'e'=english, 'f'=francais
+	## Create a subdirectory called `french' for French-language figures if 'f' in lang
+	createFdir(lang)
+	
+	##----------------------------
+	## Stock control list object
+	##----------------------------
+	stock     = list()
+	Nstock    = length(stolab)
+	saveDate  = sub("/0","/",sub("^0","",format(Sys.time(),"%m/%d/%Y %H:%M")))
+	collect   = c("saveDate", "stospp", "stolab", "assyr", "appG.dir", "Nstock")
+
+	if (Nstock > 2) {  ## probably unnecessary
+		.flush.cat("You have more than two stocks, object 'stock' is only coded for 1 or 2 stocks","\n")
+		browser(); return()
+	}
+	## Can set up species-specific inputs before populating list object stock below
+	## Make every variable a list object for consistency
+	## -------------------------------------------------
+	## Rougheye/Blackspotted Rockfish (2020)
+	if (fsa == "REBS2020") {
+		base.runs = list( c(49:51, 47,46,48, 52:54), c(18,12,15, 17,11,14, 19,13,16) )  ; nbrun = lapply(base.runs, length)
+		base.rwts = list( rep(1,9), rep(1,9) )     ; nbrwt = lapply(base.runs, length)
+		base.vers = list( rep("",9), rep("",9) )   ; nbver = lapply(base.runs, length)
+		axis.dim  = c(3,3,2)  ## number of axes of uncertainty
+		axisA.dimnames = list(M=c(0.035,0.045,0.055), cp=c(0.1,0.2759,0.4), AE=c(3,5))
+		axisB.dimnames = list(M=c(0.035,0.045,0.055), cp=c(0.1,0.2529,0.4), AE=c(3,5))
+		runA = rwtA = verA = array(NA, dim=axis.dim, dimnames=axisA.dimnames)  ## empty array
+		runB = rwtB = verB = array(NA, dim=axis.dim, dimnames=axisB.dimnames)  ## empty array
+		useA = array(FALSE, dim=axis.dim, dimnames=axisA.dimnames)      ## logical array set to FALSE
+		useB = array(FALSE, dim=axis.dim, dimnames=axisB.dimnames)      ## logical array set to FALSE
+		## Populate A arrays for first stock
+		#runA["0.035",,"3"] = 49:51; runA["0.045",,"3"] = c(47,46,48); runA["0.055",,"3"] = 52:54
+		runA[,,"3"] = as.array(matrix(base.runs[[1]], nrow=3, ncol=3, byrow=TRUE))
+		rwtA[,,"3"] = as.array(matrix(base.rwts[[1]], nrow=3, ncol=3, byrow=TRUE))
+		useA[,,"3"] = TRUE
+		## Populate B arrays for second stock
+		#runB["0.035",,"3"] = c(18,12,15); runB["0.045",,"3"] = c(17,11,14); runB["0.055",,"3"] = c(19,13,16)
+		runB[,,"3"] = as.array(matrix(base.runs[[2]], nrow=3, ncol=3, byrow=TRUE))
+		rwtB[,,"3"] = as.array(matrix(base.rwts[[2]], nrow=3, ncol=3, byrow=TRUE))
+		useB[,,"3"] = TRUE
+		#useB["0.035",,"3"] = rep(TRUE,3); useB["0.045",,"3"] = c(F,T,T); useB["0.055",,"3"] = c(F,F,T) ## RPR subset
+		A.base  = gather.vectors(runA, rwtA, verA, useA)
+		B.base  = gather.vectors(runB, rwtB, verB, useB)
+		collect = c(collect, c("runA", "runB", "A.base", "B.base"))
+#browser();return()
+
+		## Start assigning values relevant to REBS 2020
+		strSpp        = list("425", "394")
+		spp.name      = list("Blackspotted Rockfish", "Rougheye Rockfish")
+		latin.name    = list("Sebases melanostictus", "Sebastes aleutianus")
+		name          = list("REBS North", "REBS South")
+		prefix        = list("BSR.", "RER.")
+		model.dir     = rep(list("C:/Users/haighr/Files/GFish/PSARC/PSARC_2020s/PSARC20/REBS/Data/Awatea"), Nstock)
+		base.dir      = as.list(paste0(model.dir, c("/BSR_2F", "/RER_2F")))  ## top level directory for runs
+		RPbase        = rep(list("BMSY"), Nstock)                            ## as oppposed to 'B0' or 'BHIS'
+		virginYear    = rep(list(1933), Nstock)
+		startYear     = rep(list(1935), Nstock)
+		currYear      = rep(list(2021), Nstock)
+		prevYear      = rep(list(2020), Nstock)
+		projYear      = rep(list(2031), Nstock)                              ## 10-yr projection
+		pgenYear      = rep(list(1.5*50), Nstock)                            ## 1.5G (G=50y)
+		gen1          = rep(list(50),   Nstock)
+		Ngen          = rep(list(1.5),  Nstock)
+		Nsex          = rep(list(2),    Nstock)
+		Nsurv         = list(1, 3)
+		Ncpue         = list(1, 1)
+		Ngear         = list(2, 2)                                           ## commercial fisheries
+		Narea         = list(1, 1)
+		Nsubarea      = list(1, 1)                                           ## subareas
+		Nfleet        = list(2, 4)
+		iseries       = list( c("WCHG Synoptic"), c("QCS Synoptic", "WCVI Synoptic", "NMFS Triennial") )  ## index series
+		useries       = list( c("commercial trawl CPUE"), c("commercial trawl CPUE") )  ## cpue series
+		gseries       = list( c("Trawl","Other"), c("Trawl","Other") )       ## gear series
+		area.name     = list("BC", "BC")
+		area.names    = list("BC", "BC")
+		fleets        = list( c("WCHG Synoptic", "commercial trawl CPUE"), c("QCS Synoptic", "WCVI Synoptic", "NMFS Triennial", "commercial trawl CPUE") )  ## all fleet names (base + sensitivities)
+		mcsub         = rep(list(c(201,1200)), Nstock)
+		run.num       = list(A.base$run.num, B.base$run.num)
+		rwt.num       = list(A.base$rwt.num, B.base$rwt.num)
+		ver.num       = list(A.base$ver.num, B.base$ver.num)
+		use.num       = list(A.base$use.num, B.base$use.num)
+		exp.run.num   = list(46, 11)                                         ## central run (originally called example run)
+		exp.run.rwt   = list("46.01", "11.02")
+		recentCatch   = list(                                                ## RH 230829: change to a list object for multiple areas
+			list('BC' = c('2015'= 549.6, '2016'= 483.8, '2017'= 667.7, '2018'= 579.0, '2019'= 460.4) ),   ## avg = 548 t
+			list('BC' = c('2015'= 349.8, '2016'= 244.6, '2017'= 220.8, '2018'= 245.2, '2019'= 394.6) ) )  ## avg = 291 t
+		## Axes of uncertainty (set to NULL if none)
+		axisU         = list(runA, runB)
+		base.lab      = list( paste0("B",names(A.base$run.num)), paste0("B",names(B.base$run.num)) )
+		base.long     = list( paste0("B",names(A.base$run.num)), paste0("B",names(B.base$run.num)) )
+		Nsens         = list(8, 6)
+		sen.run.num   = list( c(56:63), c(20:25) )
+		sen.rwt.num   = list( c(rep(1,8)), c(rep(1,6)) )
+		sen.ver.num   = list( rep(NA,8), rep(NA,6) )  ## versions were not implemented 
+		sen.run.rwt   = list(
+			paste(pad0(sen.run.num[[1]],2), pad0(sen.rwt.num[[1]],2), sep="."),
+			paste(pad0(sen.run.num[[2]],2), pad0(sen.rwt.num[[2]],2), sep=".") )
+		sen.lab        = list(
+			c("estimate_M", "reduce_catch", "increase_catch", "AE5_M45_CV10", "AE5_M45_CV28", "AE5_M45_CV40", "AE5_M35_CV40", "AE3_varCV"),
+			c("reduce_catch", "increase_catch", "AE5_M35_CV25", "AE5_M45_CV25", "AE5_M55_CV25", "remove_NMFS") )
+		sen.long       = list(
+			c("estimate M using normal prior N(0.045,0.009)", "reduce all commercial catch from 1965 to 1995 by 33%", "increase all commercial catch from 1965 to 1995 by 50%", "use wide AE matrix (+/-5 ages), M=0.045, and CPUE cp=0.1", "use wide AE matrix (+/-5 ages) , M=0.045, and CPUE cp=0.2759", "use wide AE matrix (+/-5 ages), M=0.045, and CPUE cp=0.4", "use wide AE matrix (+/-5 ages), M=0.035, and CPUE cp=0.4", "use moderate AE matrix (+/-3 ages) with CV increasing by age"),
+			c("reduce all commercial catch from 1965 to 1995 by 33%", "increase all commercial catch from 1965 to 1995 by 50%", "use wide AE matrix (+/-5 ages), M=0.035, and CPUE cp=0.2529", "use wide AE matrix (+/-5 ages), M=0.045, and CPUE cp=0.2529", "use wide AE matrix (+/-5 ages), M=0.055, and CPUE cp=0.2529", "remove NMFS triennial survey") )
+		## survey series for comparing sens to base parameters (RH 240627: not sure if this is used anywhere, keep an eye open)
+		sseries        = list( rep(list(1),8), c(rep(list(1:3),5),list(1:2)) )
+		sen.mcsubs     = list( rep(list(c(201,1200)),8), rep(list(c(201,1200)),6) )
+#browser();return()
+	}
+	## Yellowmouth Rockfish (2021)
+	if (fsa == "YMR2021") {
+		base.runs = list(c(77,71,75,72,76))     ; nbrun = lapply(base.runs, length)
+		base.rwts = list(1)     ; nbrwt = lapply(base.runs, length)
+		base.vers = list("")  ; nbver = lapply(base.runs, length)
+		axis.dim  = c(5,1,1)  ## number of axes of uncertainty
+		axisA.dimnames = list(M=c(0.04,0.045,0.05,0.055,0.06), cp=c(0.3296), Rwt="HMR")  ## RM = Reweight method: 1=Francis mean age, 2=Harmonic mean ratio
+		runA = rwtA = verA = array(NA, dim=axis.dim, dimnames=axisA.dimnames)  ## empty array
+		useA = array(FALSE, dim=axis.dim, dimnames=axisA.dimnames)      ## logical array set to FALSE
+		## Populate A arrays for first stock
+		runA[,1,1] = base.runs[[1]]
+		rwtA[,1,1] = base.rwts[[1]]
+		verA[,1,1] = base.vers[[1]]
+		useA[,1,1] = TRUE
+		A.base  = gather.vectors(runA, rwtA, verA, useA)
+		collect = c(collect, c("runA", "A.base"))
+#browser();return()
+
+		## Start assigning values relevant to YMR 2021
+		strSpp        = rep(list("440"), Nstock)
+		spp.name      = rep(list("Yellowmouth Rockfish"), Nstock)
+		latin.name    = rep(list("Sebastes reedi"), Nstock)
+		name          = as.list(paste0("YMR ", assyr )) ## Don't specify 3 stocks if using SS3's multi-area model
+		prefix        = list("ymr.")
+		model.dir     = rep(list("C:/Users/haighr/Files/GFish/PSARC/PSARC_2020s/PSARC21/YMR/Data/SS"), Nstock)
+		base.dir      = as.list(paste0(model.dir, c("/YMR2021"))) ## Top level directory for runs
+		RPbase        = rep(list("BMSY"), Nstock)                              ## as oppposed to 'BMSY' or 'BHIS'
+		virginYear    = rep(list(1933), Nstock)
+		startYear     = rep(list(1935), Nstock)
+		currYear      = rep(list(2022), Nstock)
+		prevYear      = rep(list(2021), Nstock)
+		projYear      = rep(list(2032), Nstock)                              ## 10-yr projection
+		pgenYear      = rep(list(3*30), Nstock)                              ## 3G (G=25y)
+		gen1          = rep(list(30),   Nstock)
+		Ngen          = rep(list(3),    Nstock)
+		Nsex          = rep(list(2),    Nstock)
+		Nsurv         = rep(list(4),    Nstock)
+		Ncpue         = rep(list(1),    Nstock)
+		Ngear         = rep(list(1),    Nstock)                              ## commercial fishery
+		Narea         = rep(list(1),    Nstock)
+		Nsubarea      = list(1)
+		Nfleet        = rep(list(5), Nstock)
+		iseries       = rep(list( c("Bottom Trawl CPUE", "QCS Synoptic", "WCVI Synoptic", "WCHG Synoptic", "GIG Historical")), Nstock)  ## index series
+		useries       = rep(list("Trawl"), Nstock)  ## cpue series
+		gseries       = rep(list( c("Trawl+")), Nstock)  ## gear series
+		area.name     = list("BC")
+		area.names    = list("BC")                        ## subareas
+		fleets        = rep(list( c("Bottom Trawl CPUE", "QCS Synoptic", "WCVI Synoptic", "WCHG Synoptic", "GIG Historical")), Nstock)  ## fleet names
+		mcsub         = rep(list(c(1,2000)), Nstock)
+		run.num       = list(A.base$run.num)
+		rwt.num       = list(A.base$rwt.num)
+		ver.num       = list(A.base$ver.num)
+		use.num       = list(A.base$use.num)
+		exp.run.num   = list(75)                                             ## central run (originally called example run)
+		exp.run.rwt   = list("75.01")
+		recentCatch   = list(                                                ## RH 230829: change to a list object for multiple areas
+			list( 'CST' = c('2016'=1162.4,'2017'=1404.2,'2018'=1216.3,'2019'=1520.7,'2020'=1056.9) ) ) 
+		## Axes of uncertainty (set to NULL if none)
+		axisU         = list(runA)
+		base.lab      = list( paste0("B",names(A.base$run.num),": R",A.base$run.num, paste0(" (M=",rownames(runA),")")) )
+		base.long     = list( paste0("B",names(A.base$run.num),": R",A.base$run.num, paste0(" (M=",rownames(runA),")")) )
+		Nsens         = list(14)
+		sen.run.num   = list( c(78:88,91:93) )
+		sen.rwt.num   = list( rep(1,14) )
+		sen.ver.num   = list( rep(NA,14) )  ## versions were not implemented 
+		sen.run.rwt   = list( paste(pad0(sen.run.num[[1]],2), pad0(sen.rwt.num[[1]],2), sep=".") )
+		sen.lab       = list( c("add_1997_WCHG_index", "estimate_M", "drop_CPUE", "Tweedie_CPUE", "sigmaR=0.6", "sigmaR=1.2", "reduce_catch_33%", "increase_catch_50%", "upweight_QCS_AF", "start_Rdevs_in_1970", "no_ageing_error", "steepness_h=0.5", "double_2021_catch", "AE_from_age_readers") )
+		sen.long       = list( c("add_1997_WCHG_index", "estimate_M", "drop_CPUE", "Tweedie_CPUE", "sigmaR=0.6", "sigmaR=1.2", "reduce_catch_33%", "increase_catch_50%", "upweight_QCS_AF", "start_Rdevs_in_1970", "no_ageing_error", "steepness_h=0.5", "double_2021_catch", "AE_from_age_readers") )
+		## survey series for comparing sens to base parameters (RH 240627: not sure if this is used anywhere, keep an eye open)
+		sseries        = list( c(rep(list(1:5),2),list(2:5),rep(list(1:5),11)) )
+		sen.mcsubs     = list( rep(list(c(1,2000)),14) )
+#browser();return()
+	}
+	## Canary Rockfish (2022)
+	if (fsa == "CAR2022") {
+		base.runs = list(24)     ; nbrun = lapply(base.runs, length)
+		base.rwts = list(1)     ; nbrwt = lapply(base.runs, length)
+		base.vers = list("")  ; nbver = lapply(base.runs, length)
+		axis.dim  = c(1,1,1)  ## number of axes of uncertainty
+		axisA.dimnames = list(M="coast", cp=0.178, Rwt="DM")  ## Rwt = Reweight method: 'NO'=None, 'DM'=Dirichlet-Multinomial, 'FMA'=Francis mean age, 'HMR'=Harmonic mean ratio
+		runA = rwtA = verA = array(NA, dim=axis.dim, dimnames=axisA.dimnames)  ## empty array
+		useA = array(FALSE, dim=axis.dim, dimnames=axisA.dimnames)      ## logical array set to FALSE
+		## Populate A arrays for first stock
+		runA[1,1,1] = base.runs[[1]]
+		rwtA[1,1,1] = base.rwts[[1]]
+		verA[1,1,1] = base.vers[[1]]
+		useA[1,1,1] = TRUE
+		A.base  = gather.vectors(runA, rwtA, verA, useA)
+		collect = c(collect, c("runA", "A.base"))
+#browser();return()
+
+		## Start assigning values relevant to CAR 2022
+		strSpp        = rep(list("437"), Nstock)
+		spp.name      = rep(list("Canary Rockfish"), Nstock)
+		latin.name    = rep(list("Sebastes pinniger"), Nstock)
+		name          = as.list(paste0("CAR ", assyr )) ## Don't specify 3 stocks if using SS3's multi-area model
+		prefix        = list("car.")
+		model.dir     = rep(list("C:/Users/haighr/Files/GFish/PSARC/PSARC_2020s/PSARC22/CAR/Data/SS"), Nstock)
+		base.dir      = as.list(paste0(model.dir, c("/CAR2022"))) ## Top level directory for runs
+		RPbase        = rep(list("BMSY"), Nstock)                              ## as oppposed to 'BMSY' or 'BHIS'
+		virginYear    = rep(list(1933), Nstock)
+		startYear     = rep(list(1935), Nstock)
+		currYear      = rep(list(2023), Nstock)
+		prevYear      = rep(list(2022), Nstock)
+		projYear      = rep(list(2033), Nstock)                              ## 10-yr projection
+		pgenYear      = rep(list(3*25), Nstock)                              ## 3G (G=25y)
+		gen1          = rep(list(25),   Nstock)
+		Ngen          = rep(list(3),    Nstock)
+		Nsex          = rep(list(2),    Nstock)
+		Nsurv         = rep(list(6),    Nstock)
+		Ncpue         = rep(list(1),    Nstock)
+		Ngear         = rep(list(2),    Nstock)                              ## commercial fishery
+		Narea         = rep(list(1),    Nstock)
+		Nsubarea      = list(1)
+		Nfleet        = rep(list(7), Nstock)
+		iseries       = rep(list( c("Bottom Trawl CPUE", "QCS Synoptic", "WCVI Synoptic", "NMFS Triennial", "HS Synoptic", "WCHG Synoptic", "GIG Historical")), Nstock)  ## index series
+		useries       = rep(list("BC Trawl"), Nstock)  ## cpue series
+		gseries       = rep(list( c("Trawl", "Other")), Nstock)  ## gear series
+		area.name     = list("BC")
+		area.names    = list("BC")                        ## subareas
+		fleets        = rep(list( c("Trawl", "Other", "QCS Synoptic", "WCVI Synoptic", "NMFS Triennial", "HS Synoptic", "WCHG Synoptic", "GIG Historical","HBLL North","HBLL South")), Nstock)  ## fleet names
+		mcsub         = rep(list(c(1,2000)), Nstock)
+		run.num       = list(A.base$run.num)
+		rwt.num       = list(A.base$rwt.num)
+		ver.num       = list(A.base$ver.num)
+		use.num       = list(A.base$use.num)
+		exp.run.num   = list(24)                                             ## central run (originally called example run)
+		exp.run.rwt   = list("24.01")
+		recentCatch   = list(                                                ## RH 230829: change to a list object for multiple areas
+			list( 'CST' = c('2017'=833.1,'2018'=892.5,'2019'=652.7,'2020'=832.7,'2021'=732.8) ) ) 
+		## Axes of uncertainty (set to NULL if none)
+		axisU         = list(runA)
+		base.lab      = list(
+			paste0("B",names(A.base$run.num),": R",A.base$run.num, paste0(" (M=",rownames(runA),")")) )
+		base.long     = list( paste0("B",names(A.base$run.num),": R",A.base$run.num, paste0(" (M=",rownames(runA),")")) )
+		Nsens         = list(14)
+		sen.run.num   = list( c(25:37,49) )
+		sen.rwt.num   = list( rep(1,14) )
+		sen.ver.num   = list( rep(NA,14) )  ## versions were not implemented 
+		sen.run.rwt   = list( paste(pad0(sen.run.num[[1]],2), pad0(sen.rwt.num[[1]],2), sep=".") )
+		sen.lab       = list( c("split_M_ages(13,14)", "AE1_no_age_error", "AE5_age_reader_CV", "AE6_CASAL_CV=0.1", "reduce_catch_30%", "increase_catch_50%", "sigmaR=0.6", "sigmaR=1.2", "female_dome_select", "use_AF_HS_WCHG", "add_HBLL_surveys", "use_Tweedie_CPUE", "remove_comm_CPUE", "use Francis reweight") )
+		sen.long       = list( c("split M between ages 13 and 14", "apply no ageing error", "use smoothed ageing error from age-reader CVs", "use constant-CV ageing error", "reduce commercial catch (1965-95) by 30\\\\pc{}", "increase commercial catch (1965-95) by 50\\\\pc{}", "reduce $\\\\sigma_R$ to 0.6", "increase $\\\\sigma_R$ to 1.2", "use female dome-shaped selectivity", "use AF data from HS \\\\& WCHG synoptic surveys", "add HBLL North \\\\& South surveys", "use CPUE fitted by Tweedie distribution", "remove commercial CPUE series", "use Francis mean-age reweighting") )
+		## survey series for comparing sens to base parameters (RH 240627: not sure if this is used anywhere, keep an eye open)
+		sseries        = list( c(rep(list(c(1,3:8)),10), list(c(1,3:10)), list(c(1,3:8))) )
+		sen.mcsubs     = list( rep(list(c(1,2000)),14) )
+#browser();return()
+	}
+	## Pacific Ocean Perch (2023)
+	if (fsa == "POP2023") {
+		base.runs = list(21)     ; nbrun = lapply(base.runs, length)
+		base.rwts = list(1)     ; nbrwt = lapply(base.runs, length)
+		base.vers = list("3a")  ; nbver = lapply(base.runs, length)
+		axis.dim  = c(1,1,1)  ## number of axes of uncertainty
+		axisA.dimnames = list(M="coast", cp="RSS", Rwt="FMA")  ## Rwt = Reweight method: 'NO'=None, 'DM'=Dirichlet-Multinomial, 'FMA'=Francis mean age, 'HMR'=Harmonic mean ratio
+		runA = rwtA = verA = array(NA, dim=axis.dim, dimnames=axisA.dimnames)  ## empty array
+		useA = array(FALSE, dim=axis.dim, dimnames=axisA.dimnames)      ## logical array set to FALSE
+		## Populate A arrays for first stock
+		runA[1,1,1] = base.runs[[1]]
+		rwtA[1,1,1] = base.rwts[[1]]
+		verA[1,1,1] = base.vers[[1]]
+		useA[1,1,1] = TRUE
+		A.base  = gather.vectors(runA, rwtA, verA, useA)
+		collect = c(collect, c("runA", "A.base"))
+#browser();return()
+
+		## Start assigning values relevant to POP 2023
+		strSpp        = rep(list("396"), Nstock)
+		spp.name      = rep(list("Pacific Ocean Perch"), Nstock)
+		latin.name    = rep(list("Sebastes alutus"), Nstock)
+		name          = as.list(paste0("POP ", assyr )) ## Don't specify 3 stocks if using SS3's multi-area model
+		prefix        = list("pop.")
+		model.dir     = rep(list("C:/Users/haighr/Files/GFish/PSARC/PSARC_2020s/PSARC23/POP/Data/SS"), Nstock)
+		base.dir      = as.list(paste0(model.dir, c("/POP2023"))) ## Top level directory for runs
+		RPbase        = rep(list("BMSY"), Nstock)                              ## as oppposed to 'BMSY' or 'BHIS'
+		virginYear    = rep(list(1933), Nstock)
+		startYear     = rep(list(1935), Nstock)
+		currYear      = rep(list(2024), Nstock)
+		prevYear      = rep(list(2023), Nstock)
+		projYear      = rep(list(2034), Nstock)                              ## 10-yr projection
+		pgenYear      = rep(list(3*25), Nstock)                              ## 3G (G=25y)
+		gen1          = rep(list(25),   Nstock)
+		Ngen          = rep(list(3),    Nstock)
+		Nsex          = rep(list(2),    Nstock)
+		Nsurv         = rep(list(6),    Nstock)
+		Ncpue         = rep(list(0),    Nstock)
+		Ngear         = rep(list(3),    Nstock)                              ## commercial fishery
+		Narea         = rep(list(1),    Nstock)
+		Nsubarea      = list(3)
+		Nfleet        = rep(list(9), Nstock)
+		iseries       = rep(list(c("QCS Synoptic", "WCVI Synoptic", "WCHG Synoptic", "GIG Historical", "NMFS Triennial", "WCVI Historical")), Nstock)  ## index series
+		useries       = rep(list(NA), Nstock)  ## cpue series
+		gseries       = rep(list( c("5ABC Trawl", "3CD Trawl", "5DE Trawl")), Nstock)  ## gear series
+		area.name     = list("BC")
+		area.names    = list(c("5ABC", "3CD", "5DE"))                        ## subareas
+		fleets        = rep(list( c("5ABC Trawl", "3CD Trawl", "5DE Trawl", "QCS Synoptic", "WCVI Synoptic", "WCHG Synoptic", "GIG Historical", "NMFS Triennial", "WCVI Historical")), Nstock)  ## fleet names
+		mcsub         = rep(list(c(1,2000)), Nstock)
+		run.num       = list(A.base$run.num)
+		rwt.num       = list(A.base$rwt.num)
+		ver.num       = list(A.base$ver.num)
+		use.num       = list(A.base$use.num)
+		exp.run.num   = list(21)                                             ## central run (originally called example run)
+		exp.run.rwt   = list("21.01.v3a")
+		recentCatch   = list(                                                ## RH 230829: change to a list object for multiple areas
+			list( 'CST' =c('2018'=3845, '2019'=3754, '2020'=2973, '2021'=2360, '2022'=3599),
+			'5ABC'=c('2018'=2024, '2019'=2034, '2020'=1364, '2021'=1118, '2022'=1551), 
+			'3CD' =c('2018'=1066, '2019'= 711, '2020'= 970, '2021'= 606, '2022'= 849),
+			'5DE' =c('2018'= 755, '2019'=1010, '2020'= 639, '2021'= 636, '2022'=1200) ) ) 
+		## Axes of uncertainty (set to NULL if none)
+		axisU         = list(runA)
+		base.lab      = list(
+			paste0("B",names(A.base$run.num),": R",A.base$run.num, paste0(" (M=",rownames(runA),")")) )
+		base.long     = list( "estimate $M$ for each sex" )
+		Nsens         = list(10)
+		sen.run.num   = list( c(17,27:35) )
+		sen.rwt.num   = list( c(0,rep(1,9)) )
+		sen.ver.num   = list( c("17.00.v18a",paste0(27:35,".01.v1a")) )
+		sen.run.rwt   = list( paste(pad0(sen.run.num[[1]],2), pad0(sen.rwt.num[[1]],2), sen.ver.num[[1]], sep=".") )
+		sen.lab       = list( c("D-M_parameterisation", "Rdist_5ABC_fixed", "Rdist_3CD_fixed", "AE1_no_age_error", "AE5_age_reader_CV", "AE6_CASAL_CV=0.1", "reduce_catch_30%", "increase_catch_50%", "sigmaR=0.6", "sigmaR=1.2") )
+		sen.long       = list( c("use Dirichlet-Mutinomial parameterisation", "fix parameter Rdist for 5ABC to 0", "fix parameter Rdist for 3CD to 0", "apply no ageing error", "use smoothed ageing error from age-reader CVs", "use constant-CV ageing error", "reduce commercial catch (1965-95) by 30\\\\pc{}", "increase commercial catch (1965-95) by 50\\\\pc{}", "reduce $\\\\sigma_R$ to 0.6", "increase $\\\\sigma_R$ to 1.2") )
+		## survey series for comparing sens to base parameters (RH 240627: not sure if this is used anywhere, keep an eye open)
+		sseries        = list( rep(list(c(4:9)),10), rep(list(c(4:9)),1) )
+		sen.mcsubs     = list( rep(list(c(1,2000)),10) )
+		## Add additional RPR sensitivities
+		asen.run.num   = list( c(22,26,27) )
+		asen.rwt.num   = list( rep(1,3) )
+		asen.ver.num   = list( c("v2","v2","v1") ) ## MPD runs
+		asen.run.rwt   = list( paste(pad0(asen.run.num[[1]],2), pad0(asen.rwt.num[[1]],2), asen.ver.num[[1]], sep=".") )
+		asen.lab       = list( c("add 3CD 5ABC midwater", "add HS synoptic", "empirical proportions mature") )
+		asen.long      = list( c("add midwater trawl fisheries for 3CD and 5ABC", "add Hecate Strait synoptic survey to 5DE data", "use empirical proportions mature") )
+		## Add PJS sensitivities
+		psen.run.num   = list( c(24:26) )
+		psen.rwt.num   = list( rep(1,3) )
+		psen.ver.num   = list( rep("v1a",3) )  ## single-area models in each of the subareas
+		psen.run.rwt   = list( paste(pad0(psen.run.num[[1]],2), pad0(psen.rwt.num[[1]],2), psen.ver.num[[1]], sep=".") )
+		psen.lab       = list( c("single-area 5ABC", "single-area 3CD", "single-area 5DE") )
+		psen.long      = list( c("single-area model for 5ABC", "single-area model for 3CD", "single-area model for 5DE") )
+#browser();return()
+	}
+	## Yellowtail Roockfish (2024)
+	if (fsa == "YTR2024") {
+		base.runs = list(2)     ; nbrun = lapply(base.runs, length)
+		base.rwts = list(1)     ; nbrwt = lapply(base.runs, length)
+		base.vers = list("1c")  ; nbver = lapply(base.runs, length)
+		axis.dim  = c(1,1,1)  ## number of axes of uncertainty
+		axisA.dimnames = list(M="coast", cp="RSS", Rwt="FMA")  ## Rwt = Reweight method: 'NO'=None, 'DM'=Dirichlet-Multinomial, 'FMA'=Francis mean age, 'HMR'=Harmonic mean ratio ## RH 230829
+		runA = rwtA = verA = array(NA, dim=axis.dim, dimnames=axisA.dimnames)  ## empty array
+		useA = array(FALSE, dim=axis.dim, dimnames=axisA.dimnames)      ## logical array set to FALSE
+		## Populate A arrays for first stock
+		runA[1,1,1] = base.runs[[1]]
+		rwtA[1,1,1] = base.rwts[[1]]
+		verA[1,1,1] = base.vers[[1]]
+		useA[1,1,1] = TRUE
+		A.base  = gather.vectors(runA, rwtA, verA, useA)
+		collect = c(collect, c("runA", "A.base"))
+#browser();return()
+
+		## Start assigning values relevant to YTR 2024
+		strSpp        = rep(list("418"), Nstock)
+		spp.name      = rep(list("Yellowtail Rockfish"), Nstock)
+		latin.name    = rep(list("Sebastes flavidus"), Nstock)
+		name          = as.list(paste0("YTR ", assyr )) ## Don't specify 3 stocks if using SS3's multi-area model
+		prefix        = list("ytr.")
+		model.dir     = rep(list("C:/Users/haighr/Files/GFish/PSARC/PSARC_2020s/PSARC24/YTR/Data/SS3"), Nstock)
+		base.dir      = as.list(paste0(model.dir, c("/YTR2024"))) ## Top level directory for runs
+		RPbase        = rep(list("BMSY"), Nstock)                              ## as oppposed to 'BMSY' or 'BHIS'
+		virginYear    = rep(list(1933), Nstock)
+		startYear     = rep(list(1935), Nstock)
+		currYear      = rep(list(2025), Nstock)
+		prevYear      = rep(list(2024), Nstock)
+		projYear      = rep(list(2035), Nstock)                              ## 10-yr projection
+		pgenYear      = rep(list(3*20), Nstock)                              ## 3G (G=25y)
+		gen1          = rep(list(20),   Nstock)
+		Ngen          = rep(list(3),    Nstock)
+		Nsex          = rep(list(2),    Nstock)
+		Nsurv         = rep(list(6),    Nstock)
+		Ncpue         = rep(list(0),    Nstock)
+		Ngear         = rep(list(1),    Nstock)                              ## commercial fishery
+		Narea         = rep(list(1),    Nstock)
+		Nsubarea      = list(1)
+		Nfleet        = rep(list(7), Nstock)
+		iseries       = rep(list(c("QCS Synoptic", "WCVI Synoptic", "WCHG Synoptic", "HS Synoptic", "GIG Historical", "NMFS Triennial")), Nstock)  ## index series
+		useries       = rep(list(NA), Nstock)  ## cpue series
+		gseries       = rep(list(c("BC Trawl")), Nstock)                     ## gear series
+		area.name     = list("BC")
+		area.names    = list("BC")                                           ## subareas
+		fleets        = rep(list(c("BC Trawl", "QCS Synoptic", "WCVI Synoptic", "WCHG Synoptic", "HS Synoptic", "GIG Historical", "NMFS Triennial", "HBLL North", "HBLL South", "BC BT Fishery", "BC MW Fishery")), Nstock)  ## fleet names
+		mcsub         = rep(list(c(1,2000)), Nstock)
+		run.num       = list(A.base$run.num)
+		rwt.num       = list(A.base$rwt.num)
+		ver.num       = list(A.base$ver.num)
+		use.num       = list(A.base$use.num)
+		exp.run.num   = list(2)                                              ## central run (originally called example run)
+		exp.run.rwt   = list("02.01.v2a")
+		recentCatch   = list(                                                ## RH 230829: change to a list object for multiple areas
+			list('BC'  = c('2019'=3913, '2020'=3530, '2021'=4578, '2022'=4043, '2023'=4431) ) ) 
+		## Axes of uncertainty (set to NULL if none)
+		axisU         = list(runA)
+		base.lab      = list(
+			paste0("B",names(A.base$run.num),": R",pad0(A.base$run.num,2), paste0(" (M=",rownames(runA),")") ))
+		base.long     = list( "estimate $M$ for each sex" )
+		Nsens         = list(14)
+		sen.run.num   = list( c(10,11,5:8,12:16,9,4,17) )
+		sen.rwt.num   = list( c(rep(1,5),0,rep(1,8)) )
+		sen.ver.num   = list( paste0("v",c(rep(2,4),3,rep(2,6),4,3,2),letters[rep(1,14)]) )
+		sen.run.rwt   = list( paste(pad0(sen.run.num[[1]],2), pad0(sen.rwt.num[[1]],2), sen.ver.num[[1]], sep=".") )
+		sen.lab       = list( c("split-M at age 9", "fem dome-shape sel", "sigmaR=0.6", "sigmaR=1.2", "estimate sigmaR", "D-M_parameterisation", "AE1_no_age_error", "AE5_age_reader_CV", "AE6_CASAL_CV=0.1", "reduce_catch_30%", "increase_catch_50%", "geospatial indices", "HBLL indices", "BT & MW fleets") )
+		sen.long       = list( c("split $M$ at ages 9-10", "use dome-shaped selectivity for females", "reduce $\\\\sigma_R$ to 0.6", "increase $\\\\sigma_R$ to 1.2", "estimate $\\\\sigma_R$",  "use Dirichlet-Mutinomial parameterisation", "apply no ageing error", "use smoothed ageing error from age-reader CVs", "use constant-CV ageing error (e.g. CASAL)", "reduce commercial catch (1965-95) by 30\\\\pc{}", "increase commercial catch (1965-95) by 50\\\\pc{}", "use geospatial indices for synoptic surveys", "use HBLL North \\\\& South survey indices", "split trawl fleet into bottom \\\\& midwater trawl") )
+		## survey series for comparing sens to base parameters (RH 240627: not sure if this is used anywhere, keep an eye open)
+		sseries        = list( c(rep(list(c(2:7)),12), list(c(2:9)), list(c(10,11,2:7))) )
+		sen.mcsubs     = list( rep(list(c(1,2000)),14) )
+		## Add additional RPR sensitivities
+		asen.run.num   = list( c(18,19) )
+		asen.rwt.num   = list( rep(1,2) )
+		asen.ver.num   = list( c("v2a","v1a") )  ## group small-constant runs together
+		asen.run.rwt   = list( paste(pad0(asen.run.num[[1]],2), pad0(asen.rwt.num[[1]],2), asen.ver.num[[1]], sep=".") )
+		asen.lab       = list( c("use alternative priors on M", "use S.flavidus fecundity parameters") )
+		asen.long      = list( c("use alternative priors on M by sex", "use S.flavidus fecundity parameters from Dick et al. (2017)") )
+#browser();return()
+	}
+	## Silvergray Rockfish (2025)
+	if (fsa == "SGR2025") {
+		base.runs = list(28,29)       ; nbrun = lapply(base.runs, length)
+		base.rwts = list(1,1)         ; nbrwt = lapply(base.runs, length)
+		base.vers = list("2c", "2c")  ; nbver = lapply(base.runs, length)
+		axis.dim  = c(1,1,1)  ## number of axes of uncertainty
+		axisA.dimnames = list(M="3area", cp="RSS", Rwt="FMA")  ## Rwt = Reweight method: 'NO'=None, 'DM'=Dirichlet-Multinomial, 'FMA'=Francis mean age, 'HMR'=Harmonic mean ratio ## RH 230829
+		axisB.dimnames = list(M="coast", cp="RSS", Rwt="FMA")  ## Rwt = Reweight method: 'NO'=None, 'DM'=Dirichlet-Multinomial, 'FMA'=Francis mean age, 'HMR'=Harmonic mean ratio ## RH 230829
+		runA = rwtA = verA = array(NA, dim=axis.dim, dimnames=axisA.dimnames)  ## empty array
+		runB = rwtB = verB = array(NA, dim=axis.dim, dimnames=axisB.dimnames)  ## empty array
+		useA = array(FALSE, dim=axis.dim, dimnames=axisA.dimnames)      ## logical array set to FALSE
+		useB = array(FALSE, dim=axis.dim, dimnames=axisB.dimnames)      ## logical array set to FALSE
+		## Populate A arrays for first stock
+		runA[1,1,1] = base.runs[[1]]
+		rwtA[1,1,1] = base.rwts[[1]]
+		verA[1,1,1] = base.vers[[1]]
+		useA[1,1,1] = TRUE
+		## Populate B arrays for second stock
+		runB[1,1,1] = base.runs[[2]]
+		rwtB[1,1,1] = base.rwts[[2]]
+		verB[1,1,1] = base.vers[[2]]
+		useB[1,1,1] = TRUE
+		A.base  = gather.vectors(runA, rwtA, verA, useA)
+		B.base  = gather.vectors(runB, rwtB, verB, useB)
+		collect = c(collect, c("runA", "runB", "A.base", "B.base"))
+#browser();return()
+
+		## Start assigning values relevant to SGR 2025
+		strSpp        = rep(list("405"), Nstock)
+		spp.name      = rep(list("Silvergray Rockfish"), Nstock)
+		latin.name    = rep(list("Sebastes brevispinis"), Nstock)
+		name          = as.list(paste0("SGR ", assyr, c(" (3area)", " (coast)"))) ## Don't specify 3 stocks if using SS3's multi-area model
+		prefix        = list("sgr.3area.", "sgr.coast.")
+		model.dir     = rep(list("C:/Users/haighr/Files/GFish/PSARC/PSARC_2020s/PSARC25/SGR/Data/SS3"), Nstock)
+		base.dir      = as.list(paste0(model.dir, c("/SGR2025","/SGR2025"))) ## Top level directory for runs
+		RPbase        = rep(list("B0"), Nstock)                              ## as oppposed to 'BMSY' or 'BHIS'
+		virginYear    = rep(list(1933), Nstock)
+		startYear     = rep(list(1935), Nstock)
+		currYear      = rep(list(2026), Nstock)
+		prevYear      = rep(list(2025), Nstock)
+		projYear      = rep(list(2036), Nstock)                              ## 10-yr projection
+		pgenYear      = rep(list(3*25), Nstock)                              ## 3G (G=25y)
+		gen1          = rep(list(25),   Nstock)
+		Ngen          = rep(list(3),    Nstock)
+		Nsex          = rep(list(2),    Nstock)
+		Nsurv         = rep(list(6),    Nstock)
+		Ncpue         = rep(list(3),    Nstock)
+		Ngear         = rep(list(3),    Nstock)                              ## commercial fisheries
+		Narea         = rep(list(1),    Nstock)
+		Nsubarea      = list(3, 1)                                           ## subareas
+		Nfleet        = rep(list(9), Nstock)
+		iseries       = rep(list(c("QCS Synoptic", "WCHG Synoptic", "WCVI Synoptic", "HS Synoptic", "GIG Historical", "NMFS Triennial")), Nstock)  ## index series
+		useries       = rep(list(c("5ABC Fishery","5DE Fishery","3CD Fishery")), Nstock)  ## cpue series
+		gseries       = rep(list(c("5ABC Trawl", "5DE Trawl", "3CD Trawl")), Nstock)      ## gear series
+		area.name     = list("BC", "BC")
+		area.names    = list(c("5ABC","5DE","3CD"), "BC")
+		fleets        = rep(list(c("5ABC Trawl", "5DE Trawl", "3CD Trawl", "QCS Synoptic", "WCHG Synoptic", "WCVI Synoptic", "HS Synoptic", "GIG Historical", "NMFS Triennial", "HBLL North", "HBLL South")), Nstock)  ## all fleet names (base + sensitivities)
+		mcsub         = rep(list(c(1,2000)), Nstock)
+		run.num       = list(A.base$run.num, B.base$run.num)
+		rwt.num       = list(A.base$rwt.num, B.base$rwt.num)
+		ver.num       = list(A.base$ver.num, B.base$ver.num)
+		use.num       = list(A.base$use.num, B.base$use.num)
+		exp.run.num   = list(28, 29)                                         ## central run (originally called example run)
+		exp.run.rwt   = list("28.01.v2c", "29.01.v2c")
+		recentCatch   = list(                                                ## RH 230829: change to a list object for multiple areas
+			list('5ABC'=c('2020'= 960, '2021'= 844, '2022'= 926, '2023'=1099, '2024'=1322), 
+			     '5DE' =c('2020'= 184, '2021'= 237, '2022'= 203, '2023'= 167, '2024'= 214),
+			     '3CD' =c('2020'= 334, '2021'= 249, '2022'= 265, '2023'= 345, '2024'= 312) ),
+			list('BC'  =c('2020'=1479, '2021'=1330, '2022'=1394, '2023'=1611, '2024'=1847) ) ) 
+		## Axes of uncertainty (set to NULL if none)
+		axisU         = list(runA, runB)
+		base.lab      = list(
+			paste0("B",names(A.base$run.num),": R",pad0(A.base$run.num,2), paste0(" (M=",rownames(runA),")")), 
+			paste0("B",names(B.base$run.num),": R",pad0(B.base$run.num,2), paste0(" (M=",rownames(runB),")"))  )
+		base.long     = list( "three-area model with three subareas", "coastwide model with three subareas" )
+		Nsens         = list(13, 11)
+		sen.run.num   = list(c(32,21,30,seq(34,46,2),50,48:49), c(33,23,31,seq(35,47,2),51) )
+		sen.rwt.num   = list(c(rep(1,13)), c(rep(1,11)) )               ## even D-M is reweighted once using CPUE cvpro
+		sen.ver.num   = list(
+			paste0("v",c(1,3,2, rep(1,10)), c(letters[c(rep(2,5),rep(1,8))] ) ), 
+			paste0("v",c(1,3,2, rep(1,8)), c(letters[c(rep(2,5),rep(1,6))] ) ) )
+		sen.run.rwt   = list(
+			paste(pad0(sen.run.num[[1]],2), pad0(sen.rwt.num[[1]],2), sen.ver.num[[1]], sep="."),
+			paste(pad0(sen.run.num[[2]],2), pad0(sen.rwt.num[[2]],2), sen.ver.num[[2]], sep=".") )
+		sen.lab.share  = c("drop_CPUE", "swept_area", "add_HBLL", "sigmaR=0.6", "sigmaR=1.2", "dirichlet", "no_age_error", "reduce_catch", "increase_catch", "drop_GIG_NMFS", "loosen_M_prior")
+		sen.lab        = list( c(sen.lab.share, "fix_5ABC_Rdist", "fix_5DE_Rdist"), sen.lab.share )
+		sen.long.share = c("drop CPUE index series", "use design-based series", "use HBLL surveys (North \\\\& South)", "reduce $\\\\sigma_R$ to 0.6", "increase $\\\\sigma_R$ to 1.2", "use Dirichlet-Mutinomial parameterisation", "apply no ageing error", "reduce commercial catch (1965-95) by 30\\\\pc{}", "increase commercial catch (1965-95) by 50\\\\pc{}", "drop GIG \\\\& NMFS surveys", "loosen M prior means: N(0.065,0.065)")
+		sen.long       = list( c(sen.long.share, "fix 5ABC recruitment distribution parameter", "fix 5DE recruitment distribution parameter"), sen.long.share )
+		## survey series for comparing sens to base parameters (RH 240627: not sure if this is used anywhere, keep an eye open)
+		sseries.share  = c(rep(list(c(4:9)),2), list(c(4:11)), rep(list(c(4:9)),6), list(c(4:7)), list(c(4:9)) )
+		sseries        = list( c(sseries.share, rep(list(c(4:9)),2) ), sseries.share)  
+		sen.mcsubs     = list( rep(list(c(1,2000)),12), rep(list(c(1,2000)),10) )
+		## Add additional RPR sensitivities
+		asen.run.num   = list( NA, rep(29,6) )
+		asen.rwt.num   = list( NA, rep(1,6) )
+		asen.ver.num   = list( NA, paste0("v", c(5,7,8,6,9,10)) )  ## group small-constant runs together
+		asen.run.rwt   = list( NA, paste(pad0(asen.run.num[[2]],2), pad0(asen.rwt.num[[2]],2), asen.ver.num[[2]], sep=".") )
+		asen.lab       = list( NA,
+			c("no_constant_added_to_AFs", "small_constant_added_to_AFs", "large_constant_added_to_AFs", 
+			"rdev_sum-to-zero", "uniform_prior_on_steepness", "increase_AE_1.5_times") )
+		asen.long      = list( NA, 
+			c("no constant (c=0) added to age frequency data", "add small constant (c=0.000001) to age frequency data", 
+			"add large constant (c=0.01) to age frequency data", "force recruitment deviations to sum to zero over main period", 
+			"use uniform prior U(0.2,1) on steepness parameter", "increase ageing error by 1.5 times across all ages") )
+#browser();return()
+	}
+	## Widow Rockfish (2026)
+	if (fsa == "WWR2026") {
+		base.runs = list(24)    ; nbrun = lapply(base.runs, length)
+		base.rwts = list(1)     ; nbrwt = lapply(base.runs, length)
+		base.vers = list("2a")  ; nbver = lapply(base.runs, length)
+		axis.dim  = c(1,1,1)  ## number of axes of uncertainty
+		axisA.dimnames = list(M="coast", cp="RSS", Rwt="FMA")  ## Rwt = Reweight method: 'NO'=None, 'DM'=Dirichlet-Multinomial, 'FMA'=Francis mean age, 'HMR'=Harmonic mean ratio ## RH 230829
+		#axisB.dimnames = list(M="coast", cp="RSS", Rwt="FMA")  ## Rwt = Reweight method: 'NO'=None, 'DM'=Dirichlet-Multinomial, 'FMA'=Francis mean age, 'HMR'=Harmonic mean ratio ## RH 230829
+		runA = rwtA = verA = array(NA, dim=axis.dim, dimnames=axisA.dimnames)  ## empty array
+		#runB = rwtB = verB = array(NA, dim=axis.dim, dimnames=axisB.dimnames)  ## empty array
+		useA = array(FALSE, dim=axis.dim, dimnames=axisA.dimnames)      ## logical array set to FALSE
+		#useB = array(FALSE, dim=axis.dim, dimnames=axisB.dimnames)      ## logical array set to FALSE
+		## Populate A arrays for first stock
+		runA[1,1,1] = base.runs[[1]]
+		rwtA[1,1,1] = base.rwts[[1]]
+		verA[1,1,1] = base.vers[[1]]
+		useA[1,1,1] = TRUE
+		## Populate B arrays for second stock
+		#runB[1,1,1] = base.runs[[2]]
+		#rwtB[1,1,1] = base.rwts[[2]]
+		#verB[1,1,1] = base.vers[[2]]
+		#useB[1,1,1] = TRUE
+		A.base  = gather.vectors(runA, rwtA, verA, useA)
+		#B.base  = gather.vectors(runB, rwtB, verB, useB)
+		#collect = c(collect, c("runA", "runB", "A.base", "B.base"))
+		collect = c(collect, c("runA", "A.base"))
+#browser();return()
+
+		## Start assigning values relevant to WWR 2026
+		strSpp        = rep(list("417"), Nstock)
+		spp.name      = rep(list("Widow Rockfish"), Nstock)
+		latin.name    = rep(list("Sebastes entomelas"), Nstock)
+		name          = as.list(paste0("WWR ", assyr, c(" (coast)"))) ## Don't specify 3 stocks if using SS3's multi-area model
+		prefix        = list("wwr.coast.")
+		model.dir     = rep(list("C:/Users/haighr/Files/GFish/PSARC26/WWR/Data/SS3"), Nstock)
+		base.dir      = as.list(paste0(model.dir, c("/WWR2026"))) ## Top level directory for runs
+		RPbase        = rep(list("B0"), Nstock)                              ## as oppposed to 'BMSY' or 'BHIS'
+		virginYear    = rep(list(1933), Nstock)
+		startYear     = rep(list(1935), Nstock)
+		currYear      = rep(list(2027), Nstock)
+		prevYear      = rep(list(2026), Nstock)
+		projYear      = rep(list(2037), Nstock)                              ## 10-yr projection
+		pgenYear      = rep(list(3*20), Nstock)                              ## 3G (G=25y)
+		gen1          = rep(list(20),   Nstock)
+		Ngen          = rep(list(3),    Nstock)
+		Nsex          = rep(list(2),    Nstock)
+		Nsurv         = rep(list(5),    Nstock)
+		Ncpue         = rep(list(1),    Nstock)
+		Ngear         = rep(list(1),    Nstock)                              ## commercial fisheries
+		Narea         = rep(list(1),    Nstock)
+		Nsubarea      = list(1)                                              ## subareas
+		Nfleet        = rep(list(6), Nstock)
+		iseries       = rep(list(c("WCHG Synoptic", "QCS Synoptic", "WCVI Synoptic", "GIG Historical", "NMFS Triennial")), Nstock)  ## index series
+		useries       = rep(list(c("BC Fishery")), Nstock)  ## cpue series
+		gseries       = rep(list(c("BC Trawl")), Nstock)    ## gear series
+		area.name     = list("BC")
+		area.names    = list("BC")
+		fleets        = rep(list(c("BC Trawl", "WCHG Synoptic", "QCS Synoptic", "WCVI Synoptic", "GIG Historical", "NMFS Triennial")), Nstock)  ## all fleet names (base + sensitivities)
+		mcsub         = rep(list(c(1,2000)), Nstock)
+		run.num       = list(A.base$run.num) #, B.base$run.num)
+		rwt.num       = list(A.base$rwt.num) #, B.base$rwt.num)
+		ver.num       = list(A.base$ver.num) #, B.base$ver.num)
+		use.num       = list(A.base$use.num) #, B.base$use.num)
+		exp.run.num   = list(24)                                         ## central run (originally called example run)
+		exp.run.rwt   = list("24.01.v2a")
+		recentCatch   = list(                                                ## RH 230829: change to a list object for multiple areas
+			list('BC'  =c('2021'=2276, '2022'=2635, '2023'=2600, '2024'=2258, '2025'=2893) ) ) 
+		## Axes of uncertainty (set to NULL if none)
+		axisU         = list(runA) #, runB)
+		base.lab      = list(
+			paste0("B",names(A.base$run.num),": R",pad0(A.base$run.num,2), paste0(" (M=",rownames(runA),")")) )
+		base.long     = list( "coastwide model" )
+		Nsens         = list(13)
+		sen.run.num   = list( c(24:34,36:37) )
+		sen.rwt.num   = list( c(rep(1,13)) )               ## even D-M is reweighted once using CPUE cvpro
+		sen.ver.num   = list(
+			paste0("v",c(3, rep(1,6), 2, rep(1,5)), c(letters[rep(1,13)] ) ) )
+		sen.run.rwt   = list(
+			paste(pad0(sen.run.num[[1]],2), pad0(sen.rwt.num[[1]],2), sen.ver.num[[1]], sep=".") )
+		sen.lab.share  = c("disperse_M_prior", "remove_CPUE", "remove_GIG_NMFS", "no_ageing_error", "sigmaR_=_0.6", "sigmaR_=_1.2", "full_foreign_catch", "design-based_series", "Dirichlet-multinomial", "estimate_LnQ", "DLN(logit)_CPUE", "DLN(poisson)_CPUE", "TW(est.p)_CPUE")  ## shared between models|stocks (however, there is only 1 for WWR)
+		sen.lab        = list( sen.lab.share )
+		sen.long.share = c("use disperse prior (CV=100\\\\pc{}) on natural mortality", "remove CPUE index series", "remove historical survey (GIG \\\\& NMFS) data", "apply no ageing error", "reduce $\\\\sigma_R$ to 0.6", "increase $\\\\sigma_R$ to 1.2", "use full catch reconstruction for foreign fleets (1965-76)", "use design-based abundance series for synoptic surveys", "use Dirichlet-multinomial parameterization", "estimate catchability (LnQ) for all fleets", "use delta-lognormal (logit-link) model for CPUE", "use delta-lognormal (Poisson-link) model for CPUE", "use Tweedie (estimate p) model for CPUE")
+		sen.long       = list(  sen.long.share )
+		## survey series for comparing sens to base parameters (RH 240627: not sure if this is used anywhere, keep an eye open)
+		sseries.share  = c( rep(list(c(2:6)),2), list(c(2:3)), rep(list(c(2:6)),10) )
+		sseries        = list( sseries.share)  
+		sen.mcsubs     = list( rep(list(c(1,2000)),13) )
+		## Add additional RPR sensitivities
+		asen.run.num   = list( NA )
+		asen.rwt.num   = list( NA )
+		asen.ver.num   = list( NA ) #, paste0("v", c(5,7,8,6,9,10)) )  ## group small-constant runs together
+		asen.run.rwt   = list( NA ) #, paste(pad0(asen.run.num[[2]],2), pad0(asen.rwt.num[[2]],2), asen.ver.num[[2]], sep=".") )
+		asen.lab       = list( NA ) #,
+			#c("no_constant_added_to_AFs", "small_constant_added_to_AFs", "large_constant_added_to_AFs", 
+			#"rdev_sum-to-zero", "uniform_prior_on_steepness", "increase_AE_1.5_times") )
+		asen.long      = list( NA ) #, 
+			#c("no constant (c=0) added to age frequency data", "add small constant (c=0.000001) to age frequency data", 
+			#"add large constant (c=0.01) to age frequency data", "force recruitment deviations to sum to zero over main period", 
+			#"use uniform prior U(0.2,1) on steepness parameter", "increase ageing error by 1.5 times across all ages") )
+#browser();return()
+	}
+	## ----------------------------------------------
+	## Generalized population of 'stock' control list
+	## ----------------------------------------------
+	for (i in 1:length(stolab)) {
+		ii = stolab[i]
+		jj = "Controls"
+		stock[[ii]] = list()
+		stock[[ii]][[jj]] = list()
+		stock[[ii]][[jj]][["spp.code"]]     = stospp[[i]] ## defined above to use in conditions
+		stock[[ii]][[jj]][["strSpp"]]       = strSpp[[i]]
+		stock[[ii]][[jj]][["spp.name"]]     = spp.name[[i]]
+		stock[[ii]][[jj]][["latin.name"]]   = latin.name[[i]]
+		stock[[ii]][[jj]][["name"]]         = name[[i]]
+		stock[[ii]][[jj]][["prefix"]]       = prefix[[i]]
+		stock[[ii]][[jj]][["model.dir"]]    = model.dir[[i]]
+		stock[[ii]][[jj]][["base.dir"]]     = base.dir[[i]]
+		stock[[ii]][[jj]][["RPbase"]]       = RPbase[[i]]
+		stock[[ii]][[jj]][["virginYear"]]   = virginYear[[i]]
+		stock[[ii]][[jj]][["startYear"]]    = startYear[[i]]
+		stock[[ii]][[jj]][["currYear"]]     = currYear[[i]]
+		stock[[ii]][[jj]][["prevYear"]]     = prevYear[[i]]
+		stock[[ii]][[jj]][["projYear"]]     = projYear[[i]]
+		stock[[ii]][[jj]][["pgenYear"]]     = pgenYear[[i]]
+		stock[[ii]][[jj]][["gen1"]]         = gen1[[i]]
+		stock[[ii]][[jj]][["Ngen"]]         = Ngen[[i]]
+		stock[[ii]][[jj]][["Nsex"]]         = Nsex[[i]]
+		stock[[ii]][[jj]][["Nsurv"]]        = Nsurv[[i]]
+		stock[[ii]][[jj]][["iseries"]]      = iseries[[i]]
+		stock[[ii]][[jj]][["Ncpue"]]        = Ncpue[[i]]
+		stock[[ii]][[jj]][["useries"]]      = useries[[i]]
+		stock[[ii]][[jj]][["Ngear"]]        = Ngear[[i]]
+		stock[[ii]][[jj]][["gseries"]]      = gseries[[i]]
+		stock[[ii]][[jj]][["Narea"]]        = Narea[[i]]
+		stock[[ii]][[jj]][["area.name"]]    = area.name[[i]]
+		stock[[ii]][[jj]][["Nsubarea"]]     = Nsubarea[[i]]
+		stock[[ii]][[jj]][["area.names"]]   = area.names[[i]]
+		stock[[ii]][[jj]][["Nfleet"]]       = Nfleet[[i]]
+		stock[[ii]][[jj]][["fleets"]]       = fleets[[i]]
+		stock[[ii]][[jj]][["mcsub"]]        = mcsub[[i]]
+		stock[[ii]][[jj]][["run.num"]]      = run.num[[i]]
+		stock[[ii]][[jj]][["rwt.num"]]      = rwt.num[[i]]
+		stock[[ii]][[jj]][["ver.num"]]      = ver.num[[i]]
+		stock[[ii]][[jj]][["use.num"]]      = use.num[[i]]
+		stock[[ii]][[jj]][["exp.run.num"]]  = exp.run.num[[i]]
+		stock[[ii]][[jj]][["exp.run.rwt"]]  = exp.run.rwt[[i]]
+		stock[[ii]][[jj]][["recentCatch"]]  = recentCatch[[i]]
+		## Axes of uncertainty (set to NULL if none)
+		stock[[ii]][[jj]][["axisU"]]        = axisU[[i]]
+		stock[[ii]][[jj]][["base.lab"]]     = base.lab[[i]]
+		stock[[ii]][[jj]][["base.long"]]    = base.long[[i]]
+		stock[[ii]][[jj]][["Nsens"]]        = Nsens[[i]]
+		stock[[ii]][[jj]][["sen.run.num"]]  = sen.run.num[[i]]
+		stock[[ii]][[jj]][["sen.rwt.num"]]  = sen.rwt.num[[i]]
+		stock[[ii]][[jj]][["sen.ver.num"]]  = sen.ver.num[[i]]
+		stock[[ii]][[jj]][["sen.run.rwt"]]  = sen.run.rwt[[i]]
+		stock[[ii]][[jj]][["sen.lab"]]      = sen.lab[[i]]
+		stock[[ii]][[jj]][["sen.long"]]     = sen.long[[i]]
+		stock[[ii]][[jj]][["sseries"]]      = sseries[[i]]
+		stock[[ii]][[jj]][["sen.mcsubs"]]   = sen.mcsubs[[i]]
+		## Add additional RPR sensitivities
+		if (exists("asen.run.num", envir=ici)) {
+			stock[[ii]][[jj]][["asen.run.num"]] = asen.run.num[[i]]
+			stock[[ii]][[jj]][["asen.rwt.num"]] = asen.rwt.num[[i]]
+			stock[[ii]][[jj]][["asen.ver.num"]] = asen.ver.num[[i]]
+			stock[[ii]][[jj]][["asen.run.rwt"]] = asen.run.rwt[[i]]
+			stock[[ii]][[jj]][["asen.lab"]]     = asen.lab[[i]]
+			stock[[ii]][[jj]][["asen.long"]]    = asen.long[[i]]
+		}
+		## Add PJS sensitivities
+		if (exists("psen.run.num", envir=ici)) {
+			stock[[ii]][[jj]][["psen.run.num"]] = psen.run.num[[i]]
+			stock[[ii]][[jj]][["psen.rwt.num"]] = psen.rwt.num[[i]]
+			stock[[ii]][[jj]][["psen.ver.num"]] = psen.ver.num[[i]]
+			stock[[ii]][[jj]][["psen.run.rwt"]] = psen.run.rwt[[i]]
+			stock[[ii]][[jj]][["psen.lab"]]     = psen.lab[[i]]
+			stock[[ii]][[jj]][["psen.long"]]    = psen.long[[i]]
+		}
+	}
+	##----------------------------
+	collect = c(collect, c("stock"))
+#browser();return()
+	
+	## Commonalities (use unique() rather than .su() because don't want alphabetic sorting)
+	## NOTE: probably only works for one species with multiple stocks
+	strSpp     = unique(sapply(stock,function(x){x$Controls$strSpp}))
+	spp.code   = unique(sapply(stock,function(x){x$Controls$spp.code})); species.code = spp.code
+	spp.name   = unique(sapply(stock,function(x){x$Controls$spp.name})); species.name = spp.name
+	latin.name = unique(sapply(stock,function(x){x$Controls$latin.name}))
+	spp.year   = paste(spp.name, assyr)
+	the.stocks = gsub(" ","~",unique(sapply(stock,function(x){x$Controls$name})))
+	ptype      = "png" ## make sure this is the same choice on line 19
+	pngres     = 400   ## pixels per inch
+	sigdig     = 3     ## Number of significant digits to output in tables
+	decdig     = 2     ## Number of decimal digits (e.g., may only want 2 for decision tables)
+	## Create quants and put into .PBSmodEnv just in case a PBSawatea plotting function might need either.
+	quants3    = c(0.05,0.50,0.95);           tput(quants3)
+	quants5    = c(0.05,0.25,0.50,0.75,0.95); tput(quants5)
+	collect = c(collect, c("strSpp", "spp.code", "spp.name", "latin.name", "spp.year", "the.stocks", "ptype", "pngres", "sigdig", "decdig", "quants3", "quants5"))
+	
+	## Unpack the years to get Sweave started in the wrapper Rnw (not sure about this)
+	#unpackList(stock[[1]][["Controls"]][c("startYear","currYear","prevYear","projYear","pgenYear")])
+
+	## Save objects listed in 'collect'
+	createTdir()
+	collect.avail = intersect(collect, ls(envir=ici))  ## not all will be available
+	if (length(collect.avail) <= 4)
+		stop (paste0("There is something fishy in the 'collect' object."))
+	strSpp = ifelse(length(strSpp)==1, strSpp, "REBS")   ## quick hack (fix later)
+	save(list=collect.avail, file=paste0("./data/set.controls(", strSpp, "-", assyr, ").rda"))
+	set.controls = list()
+	for (i in collect.avail) {
+#print(i)
+		set.controls[[i]] <- get(i, envir=ici)
+	}
+#browser();return()
+	return(set.controls)
+}
+##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~setControls
+
+
+## tabSS.compo--------------------------2026-11-16
 ## Make Base Case Tables
 ## Note: u2023=u2022 (see 'gatherMCMC.r') so change 
 ##       labels here in rfpt tables to use 'prevYear'
@@ -3787,12 +4758,17 @@ tabSS.compo <- function(envo, #istock="YTR", prefix="ytr.", compo,
 		P.mpd       = ampdPA; storage.mode(P.mpd)="double"     ## For some reason, this matrix is stored as a list (maybe due to NA values?)
 		P.names     = colnames(avgPA) = sub("\\_gp\\([0-9]\\)", "", colnames(avgPA))
 		P.runs      = as.numeric(sapply(strsplit(rownames(avgPA),"\\."),function(x){x[1]}))
-		P.run.rwt   = sapply(strsplit(rownames(avgPA),"\\."),function(x){paste0(x[1],".",x[2],".",x[3])}) ## vector of Runs and Rwts
+		## above line assumes separate runs but they could be different versions under one run
+		P.runs      = createRV(avgPA)
+#browser();return()
+		#P.run.rwt   = sapply(strsplit(rownames(avgPA),"\\."),function(x){paste0(x[1],".",x[2],".",x[3])}) ## vector of Runs and Rwts
+		P.run.rwt   = sub("^([^.]+\\.[^.]+\\.[^.]+).*", "\\1", rownames(avgPA))                  ## (Gemini 261112)
+		P.run.ver   = unique( sub("^([^.]+)\\.[^.]+\\.([^.]+).*", "R\\1\\2", rownames(avgPA)) )  ## (Gemini 261112)
 		P.run.ord   = unique(P.runs)
 		P.run.nmc   = table(P.runs)[as.character(P.run.ord)]
 		P.run.num   = rep(1:length(P.run.nmc), P.run.nmc)
 		use.run.rwt = is.element(P.runs, P.run.ord) ## default use all runs but a subset might be used for management advice
-		B.labs      = paste0(rep("B",NrefM),1:NrefM," (R",P.run.ord,")")
+		B.labs      = sub("\\.","v",paste0(rep("B",NrefM),1:NrefM," (R",P.run.ord,")"))
 		if (spp.code %in% c("YMR"))
 			P.ord = c(1,seq(2,10,2),seq(3,11,2))
 		else
@@ -3807,11 +4783,10 @@ tabSS.compo <- function(envo, #istock="YTR", prefix="ytr.", compo,
 
 		names.pars = rownames(tabPmed)
 		## (RH 251010) This substitution sequence was overhauled for SGR 2025
-
 		## Deal with stupid catchabilities first
 		zq = grep("LnQ", names.pars)
 		if (any(zq)) {
-			names.pars[zq] = sub("LnQ\\_base","\\\\log q", names.pars[zq])
+			names.pars[zq] = sub("LnQ\\_base","\\\\ln q", names.pars[zq])
 			names.pars[zq] = sub("TRAWL_(BC|5ABC|5DE|3CD)", "TRAWL~\\1_", names.pars[zq ])
 			names.pars[zq] = sub("\\(([0-9])\\)", "{\\1}", names.pars[zq ])
 			names.pars[zq] = sapply(strsplit(names.pars[zq], split="\\_"), function(x){ paste0(x[1],"_",x[3],"~(\\text{",x[2],"})")})
@@ -3824,8 +4799,8 @@ tabSS.compo <- function(envo, #istock="YTR", prefix="ytr.", compo,
 			names.pars[zd] = paste0("\\text{", gsub("\\_","~",oRdist), "}")
 			names.pars[zd] = sub("area", "", names.pars[zd])
 		}
-		names.pars = sub("LN\\(R0)", "\\\\log R_{0}", names.pars)
-		names.pars = sub("LN\\(R0)", "\\\\log R_{0}", names.pars)
+		names.pars = sub("LN\\(R0)", "\\\\ln R_{0}", names.pars)
+		names.pars = sub("Ln\\(R0)", "\\\\ln R_{0}", names.pars)
 		names.pars = sub("\\_GP1", "", names.pars)
 		names.pars = sub("M\\_Female", "M_{1}~(\\\\text{Female})", names.pars)
 		names.pars = sub("M\\_Male", "M_{2}~(\\\\text{Male})", names.pars)
@@ -3836,13 +4811,14 @@ tabSS.compo <- function(envo, #istock="YTR", prefix="ytr.", compo,
 			names.pars[zs] = sub("\\)","}",sub("\\(","_{",gsub("\\_","~", names.pars[zs])))
 			names.pars[zs] = sub("~(TRAWL|QCS|WCHG|WCVI|HS|GIG|NMFS)", "~(\\\\text{\\1", names.pars[zs])
 			names.pars[zs] = paste0("\\", names.pars[zs], "})")
-			names.pars[zs] = sub("\\\\varL_\\{([0-9])\\}", "\\\\log v_{\\\\text{L}\\1}", names.pars[zs])
+			names.pars[zs] = sub("\\\\varL_\\{([0-9])\\}", "\\\\ln v_{\\\\text{L}\\1}", names.pars[zs])
 		}
 		rownames(tabPmed) =  paste(rep("$",nrow(tabPmed)),names.pars,rep("$",nrow(tabPmed)),sep="")
 		#colnames(tabPmed) =  gsub("\\%","\\\\%",colnames(tabPmed))
-		write.csv(tabPmed, paste0(prefix,"tabPmed.csv"))
+		createTdir()
+		write.csv(tabPmed, paste0("./tables/", prefix, "tabPmed.csv"))
 
-		xtab.compo.pars = xtable(tabPmed, align="lrrrrr",
+		xtab.compo.pars = xtable::xtable(tabPmed, align="lrrrrr",
 			label   = paste0("tab:",prefix,"base.pars"), digits = if (exists("formatCatch")) NULL else sigdig,
 			caption = paste0("Base run (", istock, ")~: the ", texThatVec(tcall(quants5)), " quantiles for ", ifelse(NrefM>1,"pooled",""),
 			" model parameters (defined in \\AppEqn) from MCMC estimation of \\numberstringnum{", NrefM, "} ",
@@ -3852,6 +4828,8 @@ tabSS.compo <- function(envo, #istock="YTR", prefix="ytr.", compo,
 			sanitize.rownames.function=function(x){x}, 
 			add.to.row =list(pos=list(-1), command=c("\\\\[-1.0ex]")),
 			size = "\\usefont{\\encodingdefault}{\\familydefault}{\\seriesdefault}{\\shapedefault}\\footnotesize" ) )
+		printTex(xtab.compo.pars.out, outnam="compo.pars", landscape=FALSE)
+#browser();return()
 
 		##----------Table 2-----------
 		## MCMC Derived Parameters
@@ -3969,7 +4947,7 @@ tabSS.compo <- function(envo, #istock="YTR", prefix="ytr.", compo,
 			xareas  = dimnames(xavgRP)[[3]]
 			rownames(tabQmed) = sub("3",paste0(".",xareas[3]), sub("2",paste0(".",xareas[2]), sub("1", paste0(".",xareas[1]), rownames(tabQmed) ) ) )
 		} ## end extra area collection
-		write.csv(tabQmed, paste0(prefix,"tabQmed.csv"))
+		write.csv(tabQmed, paste0("./tables/", prefix,"tabQmed.csv"))
 
 		tab.base.rfpt = formatCatch(tabQmed,N=sigdig-1)  ## use 3 instead of 4
 		names.rfpt = rownames(tab.base.rfpt)
@@ -4024,7 +5002,7 @@ tabSS.compo <- function(envo, #istock="YTR", prefix="ytr.", compo,
 			), collapse="") ),
 			"All biomass values (and Yield) are in tonnes. ", refCC.sentence
 		)
-		xtab.compo.rfpt = xtable(tab.base.rfpt, align="lrrrrr",
+		xtab.compo.rfpt = xtable::xtable(tab.base.rfpt, align="lrrrrr",
 			label=paste0("tab:",prefix,"base.rfpt"), digits=if (exists("formatCatch")) NULL else sigdig, caption=cap.rfpt )
 		xtab.compo.rfpt.out = capture.output( 
 			print(xtab.compo.rfpt,
@@ -4034,9 +5012,9 @@ tabSS.compo <- function(envo, #istock="YTR", prefix="ytr.", compo,
 			hline.after =  c(-1,0,nrow(tab.base.rfpt)),
 			size = "\\usefont{\\encodingdefault}{\\familydefault}{\\seriesdefault}{\\shapedefault}\\footnotesize"
 		)	)
-#browser();return()
+		printTex(xtab.compo.rfpt.out, outnam="compo.rfpt", landscape=FALSE)
 	
-		## Component run likelihoods
+		## Component run likelihoods (only really useful if the base case has more than one base run)
 		## -------------------------
 		tabll = formatCatch(avgLL)
 		rownames(tabll) =
@@ -4050,7 +5028,8 @@ tabSS.compo <- function(envo, #istock="YTR", prefix="ytr.", compo,
 			gsub("_", " ",
 		rownames(tabll) ))))))))
 
-		xtab.cruns.ll = xtable(tabll, align=paste0("l", paste0(rep("r",dim(avgLL)[2]),collapse="")),
+		tabll["Run",] = P.run.ver
+		xtab.cruns.ll = xtable::xtable(tabll, align=paste0("l", paste0(rep("r",dim(avgLL)[2]),collapse="")),
 			label   = paste0("tab:",prefix,"log.likes"), digits=NULL, 
 			caption = paste0("MPD log likelihood (LL) values reported by ", ifelse(NrefM>1, "component base runs", "the single base run"), " for survey indices, age composition (AF), recruitment, and total (not all LL components reported here)") )
 		xtab.cruns.ll.out = capture.output(print(xtab.cruns.ll,  include.rownames=TRUE,
@@ -4058,9 +5037,11 @@ tabSS.compo <- function(envo, #istock="YTR", prefix="ytr.", compo,
 		rowhead = grep("^\\s&",xtab.cruns.ll.out)
 		if (length(rowhead)>0)
 			xtab.cruns.ll.out[rowhead[1]] =  paste0(c("LL value", grep("^\\s&",xtab.cruns.ll.out,value=T)[1]), collapse="")
+		printTex(xtab.cruns.ll.out, outnam="cruns.ll", landscape=FALSE)
 #browser();return()
 		
 		## Only process these if there is more than one base component run
+		## Has not been checked for a few years (maybe WWR 2019?)
 		if (length(run.num) > 1) {
 			## Parmeter comparisons among component runs
 			##  (not used unless base case has more than one base run)
@@ -4102,7 +5083,7 @@ tabSS.compo <- function(envo, #istock="YTR", prefix="ytr.", compo,
 			rownames(P.tab) = paste(rep("$",nrow(P.tab)),  rownames(P.tab), rep("$",nrow(P.tab)), sep="")
 			colnames(P.tab) = B.labs
 		
-			xtab.cruns.pars = xtable(P.tab, align=paste0("l", paste0(rep("c",dim(P.tab)[2]),collapse="")),
+			xtab.cruns.pars = xtable::xtable(P.tab, align=paste0("l", paste0(rep("c",dim(P.tab)[2]),collapse="")),
 				label   = paste0("tab:",prefix,"runs.pars"), digits = if (exists("formatCatch")) NULL else sigdig,
 				caption = paste0("Base run (", istock, ")~: model parameter MPDs (delimited by `|') and MCMC medians (with 0.05 and 0.95 quantile limits) for ",
 				ifelse(NrefM>1, paste0("each of the \\numberstringnum{", NrefM, "} component model runs of \\Nmcmc{} samples each."),
@@ -4142,7 +5123,7 @@ tabSS.compo <- function(envo, #istock="YTR", prefix="ytr.", compo,
 			rownames(Q.tab) = paste(rep("$",nrow(Q.tab)),  rownames(Q.tab), rep("$",nrow(Q.tab)), sep="")
 			colnames(Q.tab) = B.labs
 		
-			xtab.cruns.rfpt = xtable(Q.tab, align=paste0("l", paste0(rep("r",dim(Q.tab)[2]),collapse="")),
+			xtab.cruns.rfpt = xtable::xtable(Q.tab, align=paste0("l", paste0(rep("r",dim(Q.tab)[2]),collapse="")),
 				label   = paste0("tab:",prefix,"runs.rfpt"), digits = if (exists("formatCatch")) NULL else sigdig,
 				caption = paste0("Base run (", istock, ")~: MCMC median (with 0.05 and 0.95 quantile limits) for derived model quantities for ",
 				ifelse(NrefM>1, paste0("each of the \\numberstringnum{", NrefM, "} component model runs of \\Nmcmc{} samples each."),
@@ -4157,7 +5138,7 @@ tabSS.compo <- function(envo, #istock="YTR", prefix="ytr.", compo,
 		outwithit = c("xtab.compo.pars.out", "xtab.compo.rfpt.out", "xtab.cruns.ll.out")
 		if (length(run.num) > 1)
 			outwithit = c( outwithit, "xtab.cruns.pars.out", "xtab.cruns.rfpt.out")
-		save(list=outwithit, file=paste0(prefix,"compo.tabs", ifelse(useRlow, paste0(".Rlow(q=",pad0(qRlow*100,2),")"),""), ".rda") )
+		save(list=outwithit, file=paste0("./data/",prefix,"compo.tabs", ifelse(useRlow, paste0(".Rlow(q=",pad0(qRlow*100,2),")"),""), ".rda") )
 		## Tables are loaded when 'AppG_Rcode.R' is run (usually once), 
 		##  but the tables may be regenerated and no longer sync with e1|e2
 		for (i in outwithit) {
@@ -4178,7 +5159,7 @@ tabSS.compo <- function(envo, #istock="YTR", prefix="ytr.", compo,
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~tabSS.compo
 
 
-## tabSS.decision-----------------------2026-06-05
+## tabSS.decision-----------------------2026-11-12
 ## Make Decision Tables (Probabilities)
 ## ---------------------------------------------RH
 tabSS.decision <- function(envo, #istock="YTR", prefix="ytr.", compo,
@@ -4221,11 +5202,14 @@ tabSS.decision <- function(envo, #istock="YTR", prefix="ytr.", compo,
 				paste0(paste0(names(recentCatchMean),"=",sapply(recentCatchMean, round, dig=0)), collapse=", ")
 		, "~t. ")
 		#refHR.sentence = paste0(" For reference, the average harvest rate over the last ", num.recentCatchYears, " years (", lab.recentCatchYears, ") was ", round(recentHarvMean, dig=3), ". ")
-	#browser();return()
-	
+
 		## Use this routine developed for multi-area models (now adapted to deal with single-area models)
 		if (use.agile) {
-			agileDT(compo=compo, onepage=F, cp=paste0("CC.", pad0(cp.num,2)), tables.per.page=1, useRlow=useRlow, RPbase=RPbase, outnam=paste0("agileDT-",istock), pdf=F)
+			## WWR 2026 has no subarea values
+			agileDT(compo=compo, currYear=currYear, projYear=projYear, Ngen=Ngen, gen1=gen1,
+				onepage=F, cp=paste0("CC.", pad0(cp.num,2)), tables.per.page=1, useRlow=useRlow, RPbase=RPbase, 
+				outnam=paste0("agileDT-",istock), pdf=F)
+#browser();return()
 			unpackList(tcall(agile))
 			Nmcmc.good = tcall(Nmcmc.good)
 			#Nmcmc = format(tcall(Nmcmc),big.mark=",")
@@ -4435,6 +5419,7 @@ tabSS.decision <- function(envo, #istock="YTR", prefix="ytr.", compo,
 		tabitha = grep("Gen",tabitha,invert=T,value=T) ## drop the COSEWIC running historical points
 		##  "tabDT.0.16B0" "tabDT.0.32B0" "tabDT.0.3Gen" "tabDT.0.5B0"  "tabDT.0.5Gen" "tabDT.0.7B0"  "tabDT.Bcurr" "tabDT.Btrp"   "tabDT.ucurr"  "tabDT.utrp" 
 		tabDT.out = list()
+		itab.collect = character()
 		for (i in 1:length(tabitha)) {
 			ii   = tabitha[i]
 			iii  = sub("tabDT.","",ii)
@@ -4465,13 +5450,15 @@ tabSS.decision <- function(envo, #istock="YTR", prefix="ytr.", compo,
 			}
 			iout = paste0(client, ilab[3], ".CC.out")
 			itab.out = adjAgile(itab$tabfile, tablab=tablab, tabcap=tabcap)
+			itab.collect = c(itab.collect, itab.out)
 			#tput(gmu.LRP.CCs.out)  ## no need to store it
 			tabDT.out[[ilab[3]]][[iout]] <- itab.out
 			tabDT.out[[ilab[3]]][["label"]] <- tablab
 			tabDT.out[[ilab[3]]][["caption"]] <- tabcap
 		}
+		printTex(itab.collect, outnam="decision.tabs", landscape=FALSE)
 #browser();return()
-		save("tabDT.out", file=paste0(prefix,"decision.tabs", ifelse(useRlow, paste0(".Rlow(q=",pad0(qRlow*100,2),")"),""), ".rda") )
+		save("tabDT.out", file=paste0("./data/",prefix,"decision.tabs", ifelse(useRlow, paste0(".Rlow(q=",pad0(qRlow*100,2),")"),""), ".rda") )
 		.flush.cat("Finished building decision tables.","\n")
 	
 		rm(list=setdiff(ls(),c(keep.pars,"keep.pars")))  ## need to clear the objects in first loop so they don't mask those in second environment
@@ -4481,7 +5468,7 @@ tabSS.decision <- function(envo, #istock="YTR", prefix="ytr.", compo,
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~tabSS.decision
 
 
-## tabSS.senso--------------------------2026-07-15
+## tabSS.senso--------------------------2026-11-12
 ## Make Sensitivity Tables
 ## Note: u2023=u2022 (see 'gatherMCMC.r') so change 
 ##       labels here in rfpt tables to use 'prevYear'
@@ -4513,6 +5500,13 @@ tabSS.senso <- function(envo, sigdig=4)
 			bad    = c("HBLL","DM\\_theta","Rdist\\_area\\(3")
 			idx    = 3   ## number of strings separated by "." in rownames of PA
 		}
+		if (spp.code=="WWR") {
+			fleets = c("TRAWL_BC", "WCHG", "QCS", "WCVI")
+			good   = c("^(M_|M1_|M2_)Female", "^(M_|M1_|M2_)Male", "BH\\_h", "LN\\(R0\\)",  paste0("mu.+",fleets), paste0("varL.+",fleets), paste0("Delta.+",fleets))
+			bad    = c("DM\\_theta", "LnQ.+" ) #paste0("LnQ.+",fleets) )
+			idx    = 3   ## number of strings separated by "." in rownames of PA
+		}
+		## This is a mess I will have to sort later
 
 		PA.mpd = mergePA(smpdPA, good=good, bad=bad)
 		PA.mcmc = mergePA(senPA, good=good, bad=bad)
@@ -4526,7 +5520,12 @@ tabSS.senso <- function(envo, sigdig=4)
 		## Diagnostics for select parameters
 		P.names     = colnames(senPA) ## parameter names
 		S.runs      = as.numeric(sapply(strsplit(rownames(senPA),"\\."),function(x){x[1]})) ## vector of Runs
-		S.run.rwt   = sapply(strsplit(rownames(senPA),"\\."),function(x){paste0(x[1],".",x[2],".",x[3])}) ## vector of Runs and Rwts
+		## above line assumes separate runs but they could be different versions under one run
+		S.runs      = createRV(senPA) ## create a deciaml run ID using version
+
+		#S.run.rwt   = sapply(strsplit(rownames(senPA),"\\."),function(x){paste0(x[1],".",x[2],".",x[3])}) ## vector of Runs and Rwts
+		S.run.rwt   = sub("^([^.]+\\.[^.]+\\.[^.]+).*", "\\1", rownames(senPA))                  ## (Gemini 261112)
+		S.run.ver   = unique( sub("^([^.]+)\\.[^.]+\\.([^.]+).*", "R\\1\\2", rownames(senPA)) )  ## (Gemini 261112)
 		S.run.ord   = unique(S.runs)                           ## unique Run numbers (1st is central run)
 		S.run.nmc   = table(S.runs)[as.character(S.run.ord)]   ## vector of sensitivity runs ordered
 		S.run.num   = rep(1:length(S.run.nmc), S.run.nmc) - 1  ## 1st run is Central Run
@@ -4540,17 +5539,21 @@ tabSS.senso <- function(envo, sigdig=4)
 		else
 			P.ord = 1:ncol(S.mpd)
 
-		## Create Sensitivity labels
-		S.prefix    = paste0("S",pad0(S.num,2)," (R", pad0(S.run.ord,2) ,") ")
+		## Create Sensitivity labels (assumes 'S00' will be repeated if more than one base run)
+		#S.prefix    = paste0("S",pad0(S.num,2)," (R", pad0(S.run.ord,2) ,") ")
+		S.prefix <- sprintf("S%02d (R%02dv%.0f) ", S.num, floor(S.run.ord), (S.run.ord %% 1) * 10)  ## Gemini's trickery
 		iCR         = grep(paste0(strsplit(exp.run.rwt,split="\\.")[[1]][1:2],collapse="."), unique(B.index))
-		S.prefix[1] = paste0("B",iCR, " (R", strsplit(exp.run.rwt,"\\.")[[1]][1], ") ")
+		#S.prefix[1] = paste0("B",iCR, " (R", strsplit(exp.run.rwt,"\\.")[[1]][1], ") ")
+		S.prefix[iCR] = sprintf("B%d%s", seq_along(S.prefix[iCR]), sub("^S00", "", S.prefix[iCR]))  ## Gemini's shortcut
+
 		sen.lab     = sen.lab[1:(length(S.num)-1)]
-		S.labels    = paste0(S.prefix, gsub("\\_"," ", c("Base Run",sen.lab)))
+		S.labels    = paste0(S.prefix, gsub("\\_"," ", c("base run",sen.lab)))
 		S.labels    = sub("\\\\pc", "%", S.labels)  ## just in case
 		if (strSpp=="405" && istock=="3area") {
 			S.prefix = sub("B([0-9])", "A\\1", S.prefix)
 			S.labels = sub("Base","Alternative",sub("B([0-9])", "A\\1", S.labels))  ## SGR 2025 change 3area label from base (B) to alternative (A)
 		}
+#browser();return()
 
 		P.qnts = calcQs(senPA, ivec=S.run.rwt, ovec=S.run.ord)
 	
@@ -4568,11 +5571,15 @@ tabSS.senso <- function(envo, sigdig=4)
 		tab.sens.pars = formatCatch(tabPmed,N=sigdig, na="-")
 		colnames(tab.sens.pars) = gsub("\\s+","", S.prefix)
 
+		## Write the CSV before all the tex fooforall
+		write.csv(tabPmed, file="./tables/tabPmed.csv")
+		write.csv(tab.sens.pars, file="./tables/tab.sens.pars.csv")
+
 		test = names.pars = rownames(tab.sens.pars)
 		## Deal with stupid catchabilities first
 		zq = grep("LnQ", names.pars)
 		if (any(zq)) {  ## note: mergePA() has done some substituting previously
-			names.pars[zq] = sub("LnQ\\_","\\\\log q~", names.pars[zq])
+			names.pars[zq] = sub("LnQ\\_","\\\\ln q~", names.pars[zq])
 			names.pars[zq] = sub("TRAWL_(BC|5ABC|5DE|3CD)", "TRAWL_\\1_", names.pars[zq ])
 			names.pars[zq] = sub("\\_$", "", names.pars[zq ])
 			names.pars[zq] = sub("_\\(([0-9])\\)", "~{\\1}", names.pars[zq ])
@@ -4586,7 +5593,7 @@ tabSS.senso <- function(envo, sigdig=4)
 			names.pars[zd] = paste0("\\text{", gsub("\\_","~",oRdist), "}")
 			names.pars[zd] = sub("area", "", names.pars[zd])
 		}
-		names.pars = sub("LN\\(R0)", "\\\\log R_{0}", names.pars)
+		names.pars = sub("LN\\(R0)", "\\\\ln R_{0}", names.pars)
 		names.pars = sub("\\_GP1", "", names.pars)
 		names.pars = sub("M(1)?\\_Female", "M_{1}~(\\\\text{Female})", names.pars)
 		names.pars = sub("M(1)?\\_Male", "M_{2}~(\\\\text{Male})", names.pars)
@@ -4597,7 +5604,7 @@ tabSS.senso <- function(envo, sigdig=4)
 			names.pars[zs] = sub("\\)","}",sub("\\(","_{",gsub("\\_","~", names.pars[zs])))
 			names.pars[zs] = sub("~(TRAWL|QCS|WCHG|WCVI|HS|GIG|NMFS)", "~(\\\\text{\\1", names.pars[zs])
 			names.pars[zs] = paste0("\\", names.pars[zs], "})")
-			names.pars[zs] = sub("\\\\varL_\\{([0-9])\\}", "\\\\log v_{\\\\text{L}\\1}", names.pars[zs])
+			names.pars[zs] = sub("\\\\varL_\\{([0-9])\\}", "\\\\ln v_{\\\\text{L}\\1}", names.pars[zs])
 		}
 		rownames(tab.sens.pars) =  paste(rep("$", nrow(tab.sens.pars)), names.pars,rep("$",nrow(tab.sens.pars)), sep="")
 
@@ -4611,13 +5618,13 @@ tabSS.senso <- function(envo, sigdig=4)
 		fleet.num = grep(paste0(codes,collapse="|"), fleets)
 		cap.par = paste0(
 			name, "~: median values of MCMC samples for the primary estimated parameters, ",
-			"comparing the ", ifelse(NrefM>1,"central","base"), " run to ", Nsens, " sensitivity runs (\\Nmcmc{} samples each). R~= Run, S~= Sensitivity. ",
+			"comparing the ", ifelse(NrefM>1,"central","base"), " run to ", Nsens, " sensitivity runs (", texThatVec(S.run.nmc), " samples each). R~= Run, S~= Sensitivity. ",
 			"Numeric subscripts other than those for $R_0$ and $M$ indicate the following gear types $g$: ",
 			#texThatVec(paste0(c(1, match(iseries,fleets)[-1]),"~= ",iseries),simplify=F), ". ", 
 			texThatVec(paste0(fleet.num, "~= ", fleets.all[fleet.num]),simplify=F),
 			". ", sen.leg
 		)
-		xtab.sens.pars = xtable(tab.sens.pars, align=paste0("l",paste0(rep("r",Nsens+1),collapse="")),
+		xtab.sens.pars = xtable::xtable(tab.sens.pars, align=paste0("l",paste0(rep("r",Nsens+1),collapse="")),
 			label   = paste0("tab:",prefix,"sens.pars"), digits = if (exists("formatCatch")) NULL else sigdig,
 			caption = cap.par )
 		xtab.sens.pars.out = capture.output( print(xtab.sens.pars, caption.placement="top",
@@ -4625,20 +5632,21 @@ tabSS.senso <- function(envo, sigdig=4)
 			add.to.row =list(pos = list(-1), command = c("\\\\[-1.0ex]")),
 			size = "\\usefont{\\encodingdefault}{\\familydefault}{\\seriesdefault}{\\shapedefault}\\footnotesize"
 		) )
+		printTex(xtab.sens.pars.out, outnam="sens.pars", landscape=TRUE)
 #browser();return()
 
 		## Deal with extra sensitivity parameters
 		if (!is.null(PA.mcmc$exPA)) {
 			exPA = PA.mcmc$exPA
-			Pex.qnts = calcQs(exPA, ivec=substring(rownames(exPA),1,9), ovec=as.numeric(unique(substring(rownames(exPA),1,2))) )
-			#test = sapply(Pex.qnts,function(x){x[grep("50\\%",rownames(x)),]})
+			ivec.ex = substring(rownames(exPA),1,9)
+			ovec.ex = unique(createRV(exPA))   ## unique decimal run numbers
+			Pex.qnts = calcQs(exPA, ivec=ivec.ex, ovec=ovec.ex )
 			qnts3 = sapply(Pex.qnts,function(x){
 				z  = grep("^5\\%$|^50\\%$|^95\\%$",rownames(x))
 				xx = x[z,,drop=FALSE]
 				return(xx)
 			})
 			ragged = lapply(qnts3, function(x){
-				#if(is.null(names(x))) names(x)="sigmaR"  ## hack for YTR
 				xx = formatCatch(as.data.frame(x))
 				vv = apply(xx,2,function(xxx){
 					paste0(xxx[2], " (", xxx[1], ", ", xxx[3], ")")
@@ -4649,8 +5657,8 @@ tabSS.senso <- function(envo, sigdig=4)
 			jseries = match(names(ragged), rownames(S.mpd))  ## remove base run
 			cap.par2 = paste0(
 				name, "~: median values of MCMC samples for remaining estimated parameters from ",
-				length(ragged), " sensitivity runs (\\Nmcmc{} samples each). ",
-				"R~= Run, S~= Sensitivity, M1~= natural mortality for young fish (ages 1 to 9)."
+				length(ragged), " sensitivity runs (2000 samples each). ",
+				"R~= Run, S~= Sensitivity, DM~= Dirichlet-multinomial for age data."
 			)
 			ragtab = as.character()
 			ragtab = c(
@@ -4685,6 +5693,26 @@ tabSS.senso <- function(envo, sigdig=4)
 			))
 			xtab.sens.pars2.out = ragtab
 			tput(xtab.sens.pars2.out)  ## may need fixing
+			printTex(xtab.sens.pars2.out, outnam="sens.pars2", landscape=FALSE)
+			
+			## Write ragged list to CSV file (Gemini 261204)
+			out_file <- "./tables/Pex.qnts.csv"
+			# 1. Transform the list names ("32.01.v1a" -> "R32v1")
+			clean_names <- sub("^([0-9]+)\\.[0-9]+\\.(v[0-9]+).*", "R\\1\\2", names(Pex.qnts))
+			# 2. Transpose each table, attach Run and Parameter columns, and combine
+			combined_df <- do.call(rbind, Map(function(mat, run_id) {
+				t_mat <- t(mat)
+				data.frame(
+				Run = run_id,
+				Parameter = rownames(t_mat),
+				t_mat,
+				check.names = FALSE,
+				row.names = NULL
+				)
+			}, Pex.qnts, clean_names))
+			# 3. Export cleanly to one CSV
+			write.csv(combined_df, out_file, row.names=FALSE)
+#browser();return()
 		} else {
 			xtab.sens.pars2.out = NULL
 		}
@@ -4730,15 +5758,14 @@ tabSS.senso <- function(envo, sigdig=4)
 				ucurr      = senRP[,"ucurr"],
 				umax       = apply(senTS[,,"ut"],1,max,na.rm=T), ## for each mcmc sample across the time series
 				## Reference point values
-				## For SGR 2025, sensitivities were not run using Btgt (forecast.ss : benchmark ref point used option 2 instead of 1)
-				#Ytrp      = senRP[,"Ytgt"],
+				Ytrp       = senRP[,"Ytgt"],
 				LRP        = 0.20 * senRP[,"B0"],
 				USR        = 0.32 * senRP[,"B0"],
 				Btrp       = 0.40 * senRP[,"B0"],  ## this should be OK when B0=SSB_1933 (VIRG) but not OK when B0=SSB_1935 (first year)
-				Bcurr.Btrp = senRP[,"Bcurr"] / (0.40 * senRP[,"B0"])
-				#Btrp.B0    = (0.40 * senRP[,"B0"]) / senRP[,"B0"],  ## just 0.4
-				#utrp       = senRP[,"utgt"],
-				#ucurr.utrp = senRP[,"ucurr"] / senRP[,"utgt"]
+				Bcurr.Btrp = senRP[,"Bcurr"] / (0.40 * senRP[,"B0"]),
+				#Btrp.B0   = (0.40 * senRP[,"B0"]) / senRP[,"B0"],  ## just 0.4
+				utrp       = senRP[,"utgt"],
+				ucurr.utrp = senRP[,"ucurr"] / senRP[,"utgt"]
 			)
 		} 
 		Q.mcmc.sens = split(Q.mcmc, S.run.rwt)  ## split rearranges order of Runs alphabetically
@@ -4784,15 +5811,14 @@ tabSS.senso <- function(envo, sigdig=4)
 						ucurr      = xsenTS[,as.character(currYear),"u",a],
 						umax       = apply(xsenTS[,,"u",a],1,max,na.rm=T), ## for each mcmc sample across the time series
 						## Reference point values
-						## For SGR 2025, sensitivities were not run using Btgt (forecast.ss : benchmark ref point used option 2 instead of 1)
-						#Ytrp       = xsenRP[,"Ytgt",a],
+						Ytrp       = xsenRP[,"Ytgt",a],
 						LRP        = 0.20 * xsenRP[,"B0",a],
 						USR        = 0.32 * xsenRP[,"B0",a],
 						Btrp       = 0.40 * xsenRP[,"B0",a],  ## this should be OK when B0=SSB_1933 (VIRG) but not OK when B0=SSB_1935 (first year)
-						Bcurr.Btrp = xsenTS[,as.character(currYear),"B",a] / (0.40 * xsenRP[,"B0",a])
+						Bcurr.Btrp = xsenTS[,as.character(currYear),"B",a] / (0.40 * xsenRP[,"B0",a]),
 						#Btrp.B0    = (0.40 * xsenRP[,"B0",a]) / xsenRP[,"B0",a],  ## just 0.4
-						#utrp       = xsenRP[,"utgt",a],
-						#ucurr.utgt = xsenTS[,as.character(currYear),"u",a] / xsenRP[,"utgt"]
+						utrp       = xsenRP[,"utgt",a],
+						ucurr.utgt = xsenTS[,as.character(currYear),"u",a] / xsenRP[,"utgt"]
 					)
 					A.mcmc.sens = split(A.mcmc, S.run.rwt)  ## split rearranges order of Runs alphabetically
 					A.mcmc.sens = A.mcmc.sens[use.run.rwt]  ## force back to original order
@@ -4827,6 +5853,11 @@ tabSS.senso <- function(envo, sigdig=4)
 		tab.sens.rfpt = formatCatch(tabQmed,N=sigdig-1)  ## use 3 instead of 4
 		colnames(tab.sens.rfpt) = gsub(" +","",S.prefix)
 
+		## Write the CSV before all the tex fooforall
+		write.csv(tabQmed, file="./tables/tabQmed.csv")
+		write.csv(tab.sens.rfpt, file="./tables/tab.sens.rfpt.csv")
+#browser();return()
+
 		names.rfpt = rownames(tab.sens.rfpt)
 		## Use routine from 'make.base.tabs.r':
 		names.rfpt =
@@ -4860,7 +5891,7 @@ tabSS.senso <- function(envo, sigdig=4)
 
 		cap.rfpt = paste0(
 			name, "~: medians of MCMC-derived quantities from the ", ifelse(NrefM>1,"central","base"), " run and ", Nsens,
-			" sensitivity runs (\\Nmcmc{} samples each) from their respective MCMC posteriors. Definitions are: ",
+			" sensitivity runs (", texThatVec(S.run.nmc), " samples each) from their respective MCMC posteriors. Definitions are: ",
 			"$B_0$~= unfished equilibrium spawning biomass (mature females), ",
 			"$B_{", currYear, "}$~= spawning biomass at the start of ",currYear, ", ",
 			"$u_{", currYear-1, "}$~= exploitation rate (ratio of total catch to vulnerable biomass) in the middle of ", currYear-1, ", ",
@@ -4881,8 +5912,7 @@ tabSS.senso <- function(envo, sigdig=4)
 			),
 			"All biomass values are in tonnes. ", sen.leg
 		)
-
-		xtab.sens.rfpt = xtable(tab.sens.rfpt, align=paste0("l",paste0(rep("r",Nsens+1),collapse="")),
+		xtab.sens.rfpt = xtable::xtable(tab.sens.rfpt, align=paste0("l",paste0(rep("r",Nsens+1),collapse="")),
 			label   = paste0("tab:",prefix,"sens.rfpt"), digits = if (exists("formatCatch")) NULL else sigdig,
 			caption = cap.rfpt )
 		xtab.sens.rfpt.out = capture.output( 
@@ -4898,13 +5928,16 @@ tabSS.senso <- function(envo, sigdig=4)
 			size = "\\usefont{\\encodingdefault}{\\familydefault}{\\seriesdefault}{\\shapedefault}\\footnotesize"
 			)
 		)
+		printTex(xtab.sens.rfpt.out, outnam="sens.rfpt", landscape=TRUE)
 #browser();return()
 
 		## Sensitivity run likelihoods
 		## ---------------------------
-		cutout = switch(spp.code, 'YTR'="HBLL|BT_|MW_|CPUE_", 'SGR'="Index|AF|Recruit|Total")
-		senLL = senLL[grep(cutout,rownames(senLL),value=T,invert=T),]  ## YTR 2024 : get rid of these rows
+		cutout = switch(spp.code, 'YTR'="HBLL|BT_|MW_|CPUE_", 'SGR'="Index|AF|Recruit|Total", 'WWR'="Index|AF|Recruit|Total")
+		if (is.null(cutout)) stop(paste0("***** '", spp.code, "' needs a switch for 'cutout' in LL table")) 
+		senLL = senLL[grep(cutout,rownames(senLL),value=T,invert=T),]
 		tab.sens.ll = formatCatch(senLL,N=sigdig,na="-",zero="-")
+		tab.sens.ll["Run",] = S.run.ver  ## not necessary after all (changed  below)
 		names.ll = rownames(senLL)
 		names.ll = sub("^Run","Sen.Run",names.ll)
 		#names.ll = gsub("\\_"," ",names.ll)
@@ -4913,21 +5946,27 @@ tabSS.senso <- function(envo, sigdig=4)
 		LL.senso[,"Sen.Run"] = sub("\\s+$", "", S.prefix)
 		LL.senso = data.frame(Sen.Run=LL.senso[,"Sen.Run"], Label = c("base run", gsub("_"," ",sen.lab)), LL.senso[,-c(1)])
 
-		xtab.sens.ll = xtable(LL.senso, align=paste0("l", "p{0.6in}p{1.0in}", paste0(rep("p{0.6in}",dim(LL.senso)[2]-2),collapse="")),
+		## Write the CSV before all the tex fooforall
+		write.csv(t(senLL), file="./tables/senLL.csv")
+		write.csv(LL.senso, file="./tables/LL.senso.csv")
+#browser();return()
+
+		xtab.sens.ll = xtable::xtable(LL.senso, align=paste0("l", "p{1.0in}p{1.5in}", paste0(rep("p{0.6in}",dim(LL.senso)[2]-2),collapse="")),
 			label   = paste0("tab:",prefix,"sens.ll"), digits=NULL, 
 			caption = paste0("MPD log likelihood (LL) values reported by ", 
 			ifelse(NrefM>1,"central","base"), " and sensitivity runs for survey indices, age composition (AF), recruitment, and total (not all LL components reported here)") )
 		xtab.sens.ll.out = capture.output(print(xtab.sens.ll,  include.rownames=FALSE,
 			caption.placement="top", sanitize.rownames.function=function(x){x}, 
 			add.to.row = list(pos = list(-1,1), command = c("\\\\[-0.5ex]", "\\hdashline \\\\[-1.75ex]")),
-			size = "\\usefont{\\encodingdefault}{\\familydefault}{\\seriesdefault}{\\shapedefault}\\footnotesize"
+			size = "\\usefont{\\encodingdefault}{\\familydefault}{\\seriesdefault}{\\shapedefault}\\normalsize"
 		) )
+		printTex(xtab.sens.ll.out, outnam="sens.ll", landscape=TRUE)
 #browser();return()
 	
 		outwithit = c("xtab.sens.pars.out", "xtab.sens.rfpt.out", "xtab.sens.ll.out")
 		if (!is.null(xtab.sens.pars2.out))
 			outwithit = c(outwithit, "xtab.sens.pars2.out")
-		save(list=outwithit, file=paste0(prefix,"senso.tabs.rda"))
+		save(list=outwithit, file=paste0("./data/", prefix, "senso.tabs.rda"))
 		## Tables are loaded when 'AppG_Rcode.R' is run (usually once), 
 		##  but the tables may be regenerated and no longer sync with e1|e2
 		for (i in outwithit) {
@@ -4943,3 +5982,32 @@ tabSS.senso <- function(envo, sigdig=4)
 	} ## end envo loop
 }
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~tabSS.senso
+
+## --------------------------------------------------------------------------
+## Appendix helper functions which appear in `setControls.r' development code
+## --------------------------------------------------------------------------
+## Print a latex table
+printTex <- function(tex, outnam="texTab", landscape=FALSE) {
+	outfile = sub("\\.tex", "", basename(outnam))
+	outfile = paste0("./tables/", outfile, ".tex")
+	writeLines(tex, con=outfile)
+	texWrap(outfile, outnam=outnam, compile=TRUE, landscape=landscape, add.table=TRUE)
+}
+## Extract a decimal run using version (Gemini 261112)
+createRV <- function(df) {
+	rn <- rownames(df)
+	# Extract everything before the first dot
+	run <- as.numeric(sub("\\..*", "", rn))
+	# Extract the third dot-separated section and strip lowercase letters
+	ver_raw <- sub("^[^.]+\\.[^.]+\\.([^.]+).*", "\\1", rn)
+	ver <- as.numeric(gsub("[a-z]", "", ver_raw))
+	return(run + ver / 10)
+}
+## Add a y axis with large numbers delimited by 'big.mark'
+ymca <- function()
+{
+	ytckpos = axTicks(2)
+	ytcklab = format(ytckpos, big.mark=ifelse(is.null(options()$big.mark), ",", options()$big.mark), scientific=FALSE)
+	ytcklab = gsub(" +", "", ytcklab)
+	axis(side=2, at=ytckpos, labels=ytcklab, cex.axis=1.2)
+}

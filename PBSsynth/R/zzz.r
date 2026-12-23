@@ -32,7 +32,6 @@ https://github.com/pbs-software
 .onUnload <- function(libpath) {
 	rm(.PBSsynthEnv)
 }
-
 # No Visible Bindings
 # ===================
 if(getRversion() >= "2.15.1") utils::globalVariables(names=c(
@@ -42,12 +41,13 @@ if(getRversion() >= "2.15.1") utils::globalVariables(names=c(
 	"BoverBtrp",
 	"Cum_exp", "Cum_obs",
 	"EndStrategy", "EndYear", "Era",
-	"Fleet", "Fleet_Name",
+	"F_base", "F_max", "F_tiers", "Fleet", "Fleet_Name",
 	"L1", "Like", "LRP", 
 	"M", "M1", "M2", "Method", "MSY.mcmc", "MSYmaxIter", "MSYtol",
 	"N2", "Narea", "NCPUEindex", "Ngen", "Ninit", "Nmat", "Nmethods", "NoName", "NrefM", "Nsamp_DM", "Nsens", "Nsexes", "Nsurveyindex",
 	"P.mcmc", "P.mpd", "P.rc", "Part",
 	"R0", "RecFraction", "RPbase", "RRR", "Rtdev.mcmc",
+	"S_cap", "S_high", "S_lrp", "S_trp", "S_usr",
 	"SB0", "SPRloop", "SSB", "Seas", "Sexes", "SfullDelta", "Sfullest", "SpawnBio" , "StartStrategy", "StartYear", "StepStrategy", "StrategyType",
 	"TRP", "Time", "TSmat",
 	"USR", "UoverUtrp", 
@@ -78,7 +78,7 @@ if(getRversion() >= "2.15.1") utils::globalVariables(names=c(
 	"qRlow", "quants3", "quants5",
 	"read_admb_cov", "recentCatch", "redoData", "red", "refCC.sentence", "refHR.sentence", "refpts.scale",
 		"replist", "resMulti", "retro", "rich.colors.short", "rootd_models", "run.num",
-	"sample_admb", "sample_inits", "sarima", "scol", "sen.lab", "sen.mcsubs",
+	"sample_admb", "sample_inits", "sarima", "scol", "sen.lab", "sen.mcsubs", "sen.ver.num",
 		"senRP", "senTS", "senso", "set_prior", "sizebinlabs", "sizedbase", "sizemethod",
 		"slwd", "smpdPA", "so", "species", "splitGear", "spp.code", "sprod", "ss_executable",
 		"starts_with", "startYear", "starter", "starter_file_name", "startyr", "startYr",

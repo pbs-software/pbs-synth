@@ -17,6 +17,45 @@ CRAN package version numbers follow a "major.minor.patch" format (e.g., 1.2.3), 
 	Patch: Indicates bug fixes and minor improvements that do not introduce new features.
 -----------------------------------
 
+1.9.5 (2026-12-23) [Rcheck=T, Rbuild=T]
+  * R code
+    + Added (a) Updated (u) various functions
+      - `copySSfiles'        (u RH 261222)
+      - `makeFSARfigs'       (u RH 261218)
+      - `setControls'        (u RH 261217)
+      - `predictRec'         (u RH 261215)
+      - `plotSS.comparisons' (u RH 261211)
+      - `doRetros'           (u RH 261210)
+      - `calcRhat'           (u RH 261123)
+      - `convPN'             (u GG 261122) -- revamped by Gemini
+      - `plotHCR'            (a RH 261120) -- plots alternative harvest control rules
+      - `agileDT'            (u RH 261117)
+      - `tabSS.compo'        (u RH 261116)
+      - `tabSS.decision'     (u RH 261112)
+      - `tabSS.senso'        (u RH 261112)
+      - `plotSS.senso'       (u RH 261111)
+      - `plotSS.compo'       (u RH 261111)
+      - `panelBoxes'         (u RH 261109)
+      - `calcQs'             (u RH 261106)
+      - `mergePA'            (u RH 261106)
+      - `gatherMCMC'         (u RH 261105)
+      - `plotBh'             (u RH 261103)
+      - `ptab'               (u RH 261028)
+      - `initStock'          (u RH 261020)
+  * Documentation
+    + Added `Rcode' used throughout the years (2021-26) for various FSAs (RH 261223)
+    + Added SS3 model inputs and sweave code for WWR 2026 (RH 261222)
+    + Added conversations with Gemini to the `models' folder (not in the R package) (RH 261030)
+
+1.9.1 (2026-10-08) [Rcheck=T, Rbuild=T]
+  * R code
+    + Added new argument `filenameprefix' to `plotSS.data' (RH 261002)
+    + Modified function `plotSS.rmcmc' (RH 260924)
+    + Added an alternative legend to function `compAE' depending on which SD vectors are compared (RH 260922)
+  * Documentation
+    + Moded folders `input' and `sweave' to folder `models' directly under `pbs-synth' (RH 261008)
+      - mainly to avoid bloat in the R-package itself
+
 1.9.0 (2026-07-24) [Rcheck=T, Rbuild=T]
   * R code
     + Revised `calcRhat' to fix a bug in 'xlim' (RH 260724)

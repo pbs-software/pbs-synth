@@ -9,27 +9,28 @@
 }
 \usage{
 plotSS.comparisons(
-  summaryoutput,  subplots=1:20, plot=TRUE, print=FALSE, png=print,
-  pdf=FALSE, models="all", endyrvec=NULL, indexfleets=NULL, 
-  indexUncertainty=TRUE, indexQlabel=TRUE, indexQdigits=4, 
-  indexSEvec=NULL, indexPlotEach=FALSE, labels=c("Year", 
-  "Spawning biomass (t)", "Fraction of unfished", 
-  "Age-0 recruits (1,000s)", "Recruitment deviations", "Index", 
-  "Log index", "SPR-related quantity", "Density", "Management target",
-  "Minimum stock size threshold", "Spawning output", "Harvest rate"),
-  col=NULL, shadecol=NULL, pch=NULL, lty=1, lwd=2, spacepoints=10,
-  staggerpoints=1, initpoint=0, tickEndYr=FALSE, shadeForecast=TRUE,
-  xlim=NULL, ylimAdj=1.05, xaxs="i", yaxs="i", type="o", 
-  uncertainty=FALSE, shadealpha=0.1, legend=TRUE, legendlabels=NULL, 
-  legendloc="topright", legendorder=NULL, legendncol=1, sprtarg=NULL, 
-  btarg=NULL, minbthresh=NULL, pwidth=8.5, pheight=6, punits="in", 
-  res=400, ptsize=12, plotdir=NULL, filenameprefix="", 
-  densitynames=c("SSB_Virgin", "R0"), densityxlabs=NULL, rescale=TRUE,
-  densityscalex=1, densityscaley=1, densityadjust=1, 
-  densitysymbols=TRUE, densitytails=TRUE, densitymiddle=FALSE, 
-  densitylwd=1, fix0=TRUE, new=TRUE, add=FALSE, 
-  par=list(mar=c(5,4,1,1)+0.1), verbose=TRUE, mcmcVec=FALSE, 
-  show_equilibrium=TRUE, lang="e")
+  summaryoutput, subplots=1:20, plot=TRUE, print=FALSE, 
+	png=print, pdf=FALSE, models="all", endyrvec=NULL, 
+	indexfleets=NULL, indexUncertainty=TRUE, indexQlabel=TRUE, 
+	indexQdigits=4, indexSEvec=NULL, indexPlotEach=FALSE, 
+	labels=c("Year", "Spawning biomass (t)", "Fraction of unfished", 
+		"Age-0 recruits (1,000s)", "Recruitment deviations", 
+		"Index", "Log index", "SPR-related quantity", "Density", 
+		"Management target", "Minimum stock size threshold", 
+		"Spawning output", "Exploitation rate"), col=NULL, shadecol=NULL, 
+	pch=NULL, lty=1, lwd=2, spacepoints=10, staggerpoints=1, 
+	initpoint=0, tickEndYr=FALSE, shadeForecast=TRUE, xlim=NULL, 
+	ylimAdj=1.05, xaxs="i", yaxs="i", type="o", uncertainty=FALSE, 
+	shadealpha=0.1, legend=TRUE, legendlabels=NULL, legendloc="topright", 
+	legendorder=NULL, legendncol=1, sprtarg=NULL, btarg=NULL, 
+	minbthresh=NULL, pwidth=8.5, pheight=6, punits="in", 
+	res=400, ptsize=12, plotdir=NULL, filenameprefix="", 
+	densitynames=c("SSB_Virgin", "R0"), densityxlabs=NULL, 
+	rescale=TRUE, densityscalex=1, densityscaley=1, densityadjust=1, 
+	densitysymbols=TRUE, densitytails=TRUE, densitymiddle=FALSE, 
+	densitylwd=1, fix0=TRUE, new=TRUE, add=FALSE, 
+	par=list(mar=c(5,4,1,1) + 0.1), verbose=TRUE, mcmcVec=FALSE, 
+	show_equilibrium=TRUE, lang="e")
 }
 \arguments{
   \item{summaryoutput}{\code{list} -- created by function \code{'SSsummarize'}}
@@ -190,7 +191,7 @@ plotSS.comparisons(
   \href{mailto:rowan.haigh@dfo-mpo.gc.ca}{Rowan Haigh}, Program Head -- Offshore Rockfish\cr
   Pacific Biological Station (PBS), Fisheries & Oceans Canada (DFO), Nanaimo BC\cr
   \emph{locus opus}: remote office, Vancouver BC\cr
-  Last modified \code{Rd: 2026-06-04}
+  Last modified \code{Rd: 2026-12-23}
 }
 %% ~Make other sections like Warning with \section{Warning }{....} ~
 \section{Disclosure}{

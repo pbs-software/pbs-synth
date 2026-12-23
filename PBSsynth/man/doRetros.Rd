@@ -8,7 +8,8 @@
   Run a retrospective analysis using the function \code{'SS_doRetro'} from the package \pkg{r4ss}.
 }
 \usage{
-doRetros(strSpp="405", assyr=2025, stock="BC", newsubdir="retros", 
+doRetros(strSpp="405", assyr=2025, stock="BC", 
+   newsubdir="retros", nretros=10, 
    exe="C:/Users/haighr/Files/Archive/Bat/ss.exe")
 }
 %- maybe also 'usage' for other objects documented here.
@@ -17,6 +18,7 @@ doRetros(strSpp="405", assyr=2025, stock="BC", newsubdir="retros",
   \item{assyr}{\code{numeric} -- assessment year}
   \item{stock}{\code{character} -- stock name(s)}
   \item{newsubdir}{\code{character} -- subdirectory where results will be placed}
+  \item{nretros}{\code{numeric} -- number of retrospective years}
   \item{exe}{\code{character} -- SS3 executable, including directory path}
 }
 \details{
@@ -34,8 +36,8 @@ Taylor, I.G., Doering, K.L., Johnson, K.F., Wetzel, C.R., Stewart, I.J., 2021.
 \author{
   \href{mailto:rowan.haigh@dfo-mpo.gc.ca}{Rowan Haigh}, Program Head -- Offshore Rockfish\cr
   Pacific Biological Station (PBS), Fisheries & Oceans Canada (DFO), Nanaimo BC\cr
-  \emph{locus opus}: Remote office, Vancouver BC\cr
-  Last modified \code{Rd: 2026-02-19}
+  \emph{locus opus}: remote office, Vancouver BC\cr
+  Last modified \code{Rd: 2026-12-23}
 }
 \note{
   To plot retrospective results, run \code{'plotSS.comparisons'},

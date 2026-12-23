@@ -11,7 +11,7 @@
 }
 \usage{
 agileDT(compo, currYear=2026, projYear=2036, Ngen=3, gen1=25,
-   area=c("5ABC","3CD","5DE"), cp=paste0("CC.",pad0(1:3, 2)),
+   subarea=c("5ABC","3CD","5DE"), cp=paste0("CC.",pad0(1:3, 2)),
    useRlow=FALSE, RPbase="B0", pdf=FALSE, onepage=TRUE, 
    tables.per.page=3, outnam, sigdig=2)
 
@@ -29,7 +29,7 @@ tabDQs(xavgRP, xavgTS, csv=TRUE)
   \item{projYear}{\code{numeric} -- last projected year in model}
   \item{Ngen}{\code{numeric} -- number of generations}
   \item{gen1}{\code{numeric} -- length (years) of one generation}
-  \item{area}{\code{character} -- area name(s), useful for multi-area models}
+  \item{subarea}{\code{character} -- subarea name(s), useful for multi-area models}
   \item{cp}{\code{character} -- names of catch policy dimensions in output arrays}
   \item{useRlow}{\code{logical} -- if \code{TRUE}, the MCMC will be reduced to records
     with the lowest recruitment}
@@ -64,8 +64,8 @@ tabDQs(xavgRP, xavgTS, csv=TRUE)
 \author{
   \href{mailto:rowan.haigh@dfo-mpo.gc.ca}{Rowan Haigh}, Program Head -- Offshore Rockfish\cr
   Pacific Biological Station (PBS), Fisheries & Oceans Canada (DFO), Nanaimo BC\cr
-  \emph{locus opus}: Remote office, Vancouver BC\cr
-  Last modified \code{Rd: 2026-02-20}
+  \emph{locus opus}: remote office, Vancouver BC\cr
+  Last modified \code{Rd: 2026-12-23}
 }
 \note{
   Function \code{'quickDT'} offers a quick and dirty 

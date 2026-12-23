@@ -2914,7 +2914,7 @@ make.multifig <- function (ptsx, ptsy, yr, linesx=0, linesy=0, ptsSD=0,
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~make.multifig
 
 
-## plotSS.comparisons-------------------2025-10-15
+## plotSS.comparisons-------------------2026-12-11
 ##  Borrowed r4ss code 'SSplotComparisons' to plot retrospectives.
 ##  Creates a user-chosen set of plots comparing model output from a summary of multiple models,
 ##  where the collection was created using the SSsummarize function. (r4ss)
@@ -2927,7 +2927,7 @@ plotSS.comparisons <- function (summaryoutput, subplots=1:20, plot=TRUE, print=F
 		"Age-0 recruits (1,000s)", "Recruitment deviations", 
 		"Index", "Log index", "SPR-related quantity", "Density", 
 		"Management target", "Minimum stock size threshold", 
-		"Spawning output", "Harvest rate"), col=NULL, shadecol=NULL, 
+		"Spawning output", "Exploitation rate"), col=NULL, shadecol=NULL, 
 	pch=NULL, lty=1, lwd=2, spacepoints=10, staggerpoints=1, 
 	initpoint=0, tickEndYr=FALSE, shadeForecast=TRUE, xlim=NULL, 
 	ylimAdj=1.05, xaxs="i", yaxs="i", type="o", uncertainty=FALSE, 
@@ -2945,12 +2945,12 @@ plotSS.comparisons <- function (summaryoutput, subplots=1:20, plot=TRUE, print=F
 	meanRecWarning <- TRUE
 	ymax_vec <- rep(NA, 17)
 	save_png_comparisons <- function(file, lang="e") {  ## needs to do one language at a time
-		plotdir = sub("/$","",plotdir)  ## check for and remove ending slash
+		plotdir = sub("/$", "", plotdir)  ## check for and remove ending slash
 		#createFdir(lang, dir=plotdir)
 		file = paste0(filenameprefix, file)
-		plotdir = switch(lang, 'e'=plotdir, 'f'=paste0(plotdir,"/french"))
+		plotdir = switch(lang, 'e'=paste0(plotdir,"/english"), 'f'=paste0(plotdir,"/french"))
 		if (!dir.exists(plotdir))
-			dir.create(plotdir)
+			dir.create(plotdir, recursive=TRUE)
 		fout = file.path(plotdir, file)
 		changeLangOpts(L=lang)
 #browser();return()
@@ -3023,11 +3023,15 @@ plotSS.comparisons <- function (summaryoutput, subplots=1:20, plot=TRUE, print=F
 	} else if (legendloc %in% c("bottomleft")) {
 		xleg=0.05; yleg=0.05; xjust=0; yjust=0
 	} else if (legendloc %in% c("topleft")) {
-		xleg=0.05; yleg=0.80; xjust=0; yjust=1
+		xleg=0.05; yleg=0.775; xjust=0; yjust=1
 		if (strSpp=="418" && subplot==3) { xleg=0.02; yleg=0.88 }
 		if (strSpp=="405" && subplot==1) { xleg=0.05; yleg=0.75 }
 		if (strSpp=="405" && subplot %in% c(3)) { xleg=0.65; yleg=0.95 }
 		if (strSpp=="405" && subplot %in% c(13)) { xleg=0.02; yleg=0.975 }
+		if (strSpp=="417") {
+			if (subplot %in% c(7:11)) { xleg=0.05; yleg=0.95 }
+			if (subplot %in% c(13))   { xleg=0.25; yleg=0.98 }
+		}
 	} ## add more if neeed
 #browser();return()
 
@@ -3513,13 +3517,14 @@ plotSS.comparisons <- function (summaryoutput, subplots=1:20, plot=TRUE, print=F
 			}
 		}
 		yticks <- pretty(par()$yaxp[1:2])
-		btarg = c(0.4, 0.32, 0.16)
+		btarg = c(0.4, 0.32, 0.2)
 		if (any(btarg > 0)) {
 			abline(h=btarg, col=c("green3","blue","red"), lty=2)
 			#text(min(Bratio[["Yr"]]) + 4, btarg + 0.03, labels[10], adj=0)
 			text(min(Bratio[["Yr"]]) + 4, btarg + 0.02, paste0(btarg,"B0 ~ ",linguaFranca(c("TRP","USR","LRP"),lang)), adj=0)
 			yticks <- sort(c(btarg, yticks))
 		}
+		#minbthresh = -999
 		if (minbthresh > 0) {
 			abline(h=minbthresh, col="red", lty=2)
 			text(min(Bratio[["Yr"]]) + 4, minbthresh + 0.03, 
@@ -3680,7 +3685,7 @@ plotSS.comparisons <- function (summaryoutput, subplots=1:20, plot=TRUE, print=F
 		}
 		if (F2u && all(substring(Fvalue$Label,1,1)=="F") ) { ## convert fishing mortality to harvest rates
 			Fvalue[,models] = 1 - exp(-Fvalue[,models])
-			FvalueLabel = "Harvest rate"
+			FvalueLabel = "Exploitation rate"
 		} else {
 			FvalueLabel = "Fishing mortality"
 		}

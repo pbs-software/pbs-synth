@@ -56,7 +56,7 @@ List object containing:
   \href{mailto:rowan.haigh@dfo-mpo.gc.ca}{Rowan Haigh}, Program Head -- Offshore Rockfish\cr
   Pacific Biological Station (PBS), Fisheries & Oceans Canada (DFO), Nanaimo BC\cr
   \emph{locus opus}: remote office, Vancouver BC\cr
-  Last modified \code{Rd: 2026-07-24}
+  Last modified \code{Rd: 2026-12-23}
 }
 \note{
   Function \code{setControls} was created from R code called \code{'set.controls'},
@@ -81,6 +81,6 @@ In package \pkg{PBSsynth}:\cr
 % \keyword{ ~kwd2 }
 % Use only one keyword per line.
 % For non-standard keywords, use \concept instead of \keyword:
-\concept{utilFuns}
+\concept{appFuns}
 % \concept{ ~cpt2 }
 % Use only one concept per line.

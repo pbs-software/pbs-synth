@@ -269,7 +269,7 @@ medCI <- function(x, dig=decdig, CI=quants3[c(1,3)])
 	prettyNum(round(quantile(x, CI[2], na.rm=T), digits=dig), big.mark=","), ")"), collapse=""))
 }
 
-## ptab---------------------------------2025-04-08
+## ptab---------------------------------2026-10-28
 ##  Function to use for priors in table (adapted from PBSawatea).
 ## ---------------------------------------------RH
 ptab <- function(xx)
@@ -278,7 +278,7 @@ ptab <- function(xx)
 	xlab = gsub("\\_+"," ",xx[1])
 #browser();return()
 	xnum =xx[-1]
-	xnum[4] = switch(xnum[4], 'Normal'=6, 'No_prior'=0, 'Full_Beta'=2, 'Sym_Beta'=1)
+	xnum[4] = switch(xnum[4], 'Normal'=6, 'No_prior'=0, 'Full_Beta'=2, 'Sym_Beta'=1, 'Log_Norm'=3, 'F'=0, 0)
 	xnum = lapply(xnum,function(x){
 		if(is.numStr(x))   as.numeric(x)
 		else if (is.na(x)) "--"
