@@ -1,6 +1,6 @@
 Package: PBSsynth
-Version: 1.9.5
-Date:    2026-12-23
+Version: 1.10.0
+Date:    2026-12-30
 Title:   Tools for Manipulating SS3
 Authors@R: c(
    person("Rowan", "Haigh", role = c("aut", "cre"), email = "rowan.haigh@dfo-mpo.gc.ca"),

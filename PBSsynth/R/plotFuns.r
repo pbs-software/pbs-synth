@@ -1123,7 +1123,7 @@ panelTraces <- function (mcmc, mpd=mcmc[1,], nchains=1, pdisc=0,
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~panelTraces
 
 
-## plot_cres ---------------------------2026-05-12
+## plot_cres ---------------------------2026-12-29
 ##  Produce 5-panel overview of residuals (pkg=compResidual) by default,
 ##  or one specific plot if the 'pick_one' argument is provided.
 ## Changed name from 'plot.cres.new' to 'plot_cres' to avoid methods crap (RH 260220)
@@ -1146,8 +1146,45 @@ plot_cres <- function (x, pick_one=NULL, maxLag=NULL,
 	## first adapted from compResidual package : 2024-10-02
 	## ---------------------
 
-	op = par(no.readonly=TRUE)
-	on.exit(par(op))
+	oldpar = par(no.readonly=TRUE)
+	fart <- function(opar) { eop(); if (any("windows"%in%names(dev.list()))) par(opar) }
+	on.exit(fart(oldpar))
+
+	##-----Start subfunctions------------
+	decimalplaces <- function(x) { ## https://stackoverflow.com/questions/5173692/how-to-return-number-of-decimal-places-in-r
+		if ((x %% 1) != 0) {
+			period = ifelse(exists("l"), switch(l,'f'=",",'e'="."), ".")
+			nchar(strsplit(sub('0+$', '', as.character(x)), period, fixed=TRUE)[[1]][[2]])
+		} else {
+			return(0)
+		}
+	}
+	easyBake <- function(rval, bycol=TRUE, brk=0.2) {
+		if (!bycol) rval = t(rval)
+		ncol = ncol(rval)
+		cnam = colnames(rval)
+		if (is.null(cnam)) cnam = as.character(1:ncol)
+		lval = list()
+		for (i in 1:ncol(rval)) lval[[i]] = rval[,i]
+		names(lval) = colnames(rval)
+		lout = lapply(lval, function(z){
+			xval   = table(ceiling(z/brk) * brk)
+			xval   = xval/max(xval)
+			## https://stackoverflow.com/questions/15236440/as-numeric-with-comma-decimal-separators
+			yval   = as.numeric(sub(",",".",names(xval)))  ## unusual tweak for as.numeric
+			yvalue = round(seq(yval[1], rev(yval)[1], brk), decimalplaces(brk))
+			xvalue = rep(0,length(yvalue))
+			names(xvalue) = yvalue
+			xvalue[names(xval)] = xval
+			if(length(xvalue)!=length(yvalue)){browser(); return()}
+			ymed = median(z,na.rm=TRUE)
+			return(list(xval=xvalue, yval=yvalue, ymed=ymed))
+		})
+	}
+	is_whole <- function(x, tol = .Machine$double.eps^0.5) {  ## GG 261229
+		abs(x - round(x)) < tol
+	}
+	##-----End subfunctions--------------
 
 	if (!is.null(rownames(x))) 
 		yname <- rownames(x)
@@ -1165,6 +1202,7 @@ plot_cres <- function (x, pick_one=NULL, maxLag=NULL,
 	bscale = dots$bscale
 	if (is.null(bscale)) bscale = 0.4
 	udots = dots[setdiff(names(dots), c("oma","mar","probs","brk","bscale"))]
+	#udots[["mgp"]] = c(5,0.5,0)
 
 	createFdir(lang)
 	if (is.null(outnam))
@@ -1191,10 +1229,10 @@ plot_cres <- function (x, pick_one=NULL, maxLag=NULL,
 			par(mfrow=c(1,1))
 		}
 
-		## OSA residuals by age (row) and year (column)
+		## Plot 1: OSA residuals by age (row) and year (column)
 		if (pick_one == 1 || missing(pick_one)) {
 			if (missing(pick_one))
-				par(fig=c(0,0.5,0.4,1), new=FALSE)
+				par(fig=c(0,0.5,0.4,1), mgp=c(1.75,0.5,0), new=FALSE)
 			#add_legend <- function(x, cex.text=1, ...) {
 			add_legend <- function(x, cex.text=1, ...) {
 				zscale <- pretty(x, min.n = 4)
@@ -1211,9 +1249,10 @@ plot_cres <- function (x, pick_one=NULL, maxLag=NULL,
 			}
 			## OSA residuals appear to be standadised
 			sample <- rep(1:ncol(x), each = nrow(x))
+			usamp  <- unique(sample)
 			composition <- rep(1:nrow(x), ncol(x))
 			extra = !is.null(pearson) || !is.null(rawres)
-			f1 = if(length(unique(sample))>=20) 0.01 else 0.025
+			f1 = if(length(usamp)>=20) 0.01 else if (length(usamp)<=2) 0.5 else if (length(usamp)<=3) 0.25 else 0.025
 			f2 = if(!extra||length(unique(sample))>=20) f1 else if(length(unique(sample))>=10) 0.025 else if(length(unique(sample))>=5) 0.1 else 0.2
 #.flush.cat(c(f1,f2), "\n")
 			xlim = extendrange(sample, f=c(f1,f2) )
@@ -1247,20 +1286,24 @@ plot_cres <- function (x, pick_one=NULL, maxLag=NULL,
 				do.call(plotover, args=list(x=sample+xoff, y=composition, z=zed, bubblescale=bscale, xlab="", ylab="", yaxt="n", xaxt="n", xlim=xlim, ylim=ylim, udots))
 			}
 			xTicks <- pretty(1:ncol(x))
-			xTicks <- xTicks[xTicks != 0]
-			yTicks <- pretty(1:nrow(x))
-			yTicks <- yTicks[yTicks != 0]
-			axis(1, at = xTicks, labels = xname[xTicks])#, cex.axis=1.2)
-			axis(2, at = yTicks, labels = yname[yTicks])#, cex.axis=1.2)
+			see.xT <- !is.na(xTicks) & is_whole(xTicks) & xTicks!=0 & xTicks<ncol(x)
+			xTicks <- c(1, xTicks[see.xT], ncol(x))
+			lab.xT <- xname[xTicks]
+			yTicks <- pretty(1:nrow(x), n=10)
+			see.yT <- !is.na(yTicks) & is_whole(yTicks) & yTicks!=0 
+#browser();return()
+			axis(1, at=xTicks, labels=lab.xT, cex.axis=1.0, gap.axis=-1)
+			axis(2, at=yTicks[see.yT], labels=yTicks[see.yT])#, cex.axis=1.2)
 			add_legend(x, cex.text = 0.8, bubblescale=bscale)
 			leg2 = "OSA residuals"
 			if (extra) leg2 = paste0("OSA & ", if(!is.null(pearson)) "Pearson" else "raw", " residuals")
 			addLabel(0.95,0.95, linguaFranca(leg2,l), cex=0.8, adj=c(1,0))
 		}
-		## Autocorrelation plot (remove lag 0)
+#browser();return()
+		## Plot 2: Autocorrelation plot (remove lag 0)
 		if (ncol(x)>1 && (pick_one == 2 || missing(pick_one))) {
 			if (missing(pick_one))
-				par(fig=c(0,0.5,0,0.4), new=TRUE)
+				par(fig=c(0,0.5,0,0.4), mgp=c(1.8,0.5,0), new=TRUE)
 			mess = c(
 				"acfr <- compResidual:::acf_res(x, \"row\")",
 				"acfc <- compResidual:::acf_res(x, \"column\")",
@@ -1284,7 +1327,8 @@ plot_cres <- function (x, pick_one=NULL, maxLag=NULL,
 			lcol = .colBlind[c("redpurple","bluegreen","vermillion")]
 			#plot(y=as.vector(acfr$acf), x=as.vector(acfr$lag), type="h", ylim=ylim, xlim=c(0, maxLag), col=lcol[1], lwd=3, ylab=linguaFranca("ACF",l), xlab=linguaFranca("Lag",l), cex.axis=1.2, ...)
 #browser(); return()
-			do.call(plot.default, args=list(y=as.vector(acfr$acf), x=as.vector(acfr$lag), type="h", ylim=ylim, xlim=c(0, maxLag), col=lcol[1], lwd=3, ylab=linguaFranca("ACF",l), xlab=linguaFranca("Lag",l), log="", udots)) #, cex.axis=1.2
+			do.call(plot.default, args=list(y=as.vector(acfr$acf), x=as.vector(acfr$lag), type="h", ylim=ylim, xlim=c(0, maxLag), col=lcol[1], lwd=3, ylab="", xlab=linguaFranca("Lag",l), log="", udots)) #, cex.axis=1.2
+			title(ylab = linguaFranca("ACF",l), line=2.1)
 			lines(y=as.vector(acfc$acf), x=as.vector(acfc$lag) + 0.15, type="h", col=lcol[2], lwd=3)
 			lines(y=as.vector(acfd$acf), x=as.vector(acfd$lag) + 0.3, type="h", col=lcol[3], lwd=3)
 			abline(h=0)
@@ -1295,11 +1339,10 @@ plot_cres <- function (x, pick_one=NULL, maxLag=NULL,
 				par(fig=c(0,0.5,0,0.4), new=TRUE)
 			frame(); addLabel(0.5,0.5,"No ACF", col="slategrey", cex=3)
 		}
-#browser();return()
-		## Quantile-quantile plot
+		## Plot 3: Quantile-quantile plot
 		if (pick_one == 3 || missing(pick_one)) {
 			if (missing(pick_one))
-				par(fig=c(0.5,1,0.67,1), new=TRUE)
+				par(fig=c(0.5,1,0.67,1), mgp=c(1.5,0.5,0), new=TRUE)
 			qqnorm(x, col=col, main="", xlab=linguaFranca("Theoretical quantiles",l), ylab=linguaFranca("Sample quantiles",l), pch=20, cex=1.2)#, cex.axis=1.2)
 			abline(0, 1)
 			## Kolmogorov-Smirnov D statistic
@@ -1314,47 +1357,11 @@ plot_cres <- function (x, pick_one=NULL, maxLag=NULL,
 			legend("bottomright", legend=linguaFranca("Colors indicate age",l), bty="n", cex=0.9)
 #browser();return()
 		}
-		## Residuals by matrix element
+		## Plot 4|5: Residuals by matrix element
 		if (pick_one == 4 || missing(pick_one)) {
 			#if (missing(pick_one))
 			#	par(fig=c(0.5,1,0.33,0.67), new=TRUE)
 			#plot(as.vector(x), col=col, ylab=linguaFranca("Residuals",l), xlab=linguaFranca("Matrix index",l), pch=20, cex=1.2, cex.axis=1.2)
-
-			## Subfunctions--------------------------
-			decimalplaces <- function(x) { ## https://stackoverflow.com/questions/5173692/how-to-return-number-of-decimal-places-in-r
-#browser();return()
-				if ((x %% 1) != 0) {
-					period = ifelse(exists("l"), switch(l,'f'=",",'e'="."), ".")
-					nchar(strsplit(sub('0+$', '', as.character(x)), period, fixed=TRUE)[[1]][[2]])
-				} else {
-					return(0)
-				}
-			}
-			easyBake <- function(rval, bycol=TRUE, brk=0.2) {
-				if (!bycol) rval = t(rval)
-				ncol = ncol(rval)
-				cnam = colnames(rval)
-				if (is.null(cnam)) cnam = as.character(1:ncol)
-				lval = list()
-				for (i in 1:ncol(rval)) lval[[i]] = rval[,i]
-				names(lval) = colnames(rval)
-#browser();return()
-				lout = lapply(lval, function(z){
-					xval   = table(ceiling(z/brk) * brk)
-					xval   = xval/max(xval)
-					## https://stackoverflow.com/questions/15236440/as-numeric-with-comma-decimal-separators
-					yval   = as.numeric(sub(",",".",names(xval)))  ## unusual tweak for as.numeric
-					yvalue = round(seq(yval[1], rev(yval)[1], brk), decimalplaces(brk))
-					xvalue = rep(0,length(yvalue))
-					names(xvalue) = yvalue
-					xvalue[names(xval)] = xval
-if(length(xvalue)!=length(yvalue)){browser(); return()}
-#browser();return()
-					ymed = median(z,na.rm=TRUE)
-					return(list(xval=xvalue, yval=yvalue, ymed=ymed))
-				})
-			}
-			##---------------------------------------
 			xx    = as.matrix(x)
 			#qages = apply(xx,1,quantile, probs=probs)
 			#qyear = apply(xx,2,quantile, probs=probs)
@@ -1368,7 +1375,7 @@ if(length(xvalue)!=length(yvalue)){browser(); return()}
 				allout[names(out)] = out  ## just use out (not enough plotting space)
 				## Plot this mess around
 				if (missing(pick_one))
-					par(fig=c(0.5,1,ifelse(bycol,0.33,0),ifelse(bycol,0.67,0.33)), new=TRUE)
+					par(fig=c(0.5,1,ifelse(bycol,0.33,0),ifelse(bycol,0.67,0.33)), mgp=c(1.5,0.5,0), new=TRUE)
 				xlim = c(0.5,length(out)+ 0.5)
 				ylim = range(lapply(out, function(x) {range(x$yval)}))
 				ylim = c(min(-2,ylim[1]), max(2.2,ylim[2]))
@@ -1451,7 +1458,7 @@ plotACFs <- function(mcmc, lag.max=60, lang="e", ...) #, ptypes=tcall(PBSawatea)
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~plotACFs
 
 
-## plotBh ------------------------------2026-11-03
+## plotBh ------------------------------2026-12-29
 ##  Plot biomass (B) versus steepness (h)
 ## ---------------------------------------------RH
 plotBh <- function(dmcmc, Bmcmc, Bmsy, 
@@ -1459,7 +1466,7 @@ plotBh <- function(dmcmc, Bmcmc, Bmsy,
    currYr, base, top, hbin=0.015, 
    png=FALSE, pngres=400, PIN=c(10,7.5), lang=c("f","e"))
 {
-	## Subroutine----------------------------------
+	##-----Start subroutines-------------
 	addBox <- function(x, y, q=c(0.05,0.25,0.5,0.75,0.95), outs=F, boxcol, lwd=2, width=0.0075, offset=0.0075) ## (RH 251121)
 	{
 		## Assume x is scalar and y is vector ( for now)
@@ -1476,7 +1483,11 @@ plotBh <- function(dmcmc, Bmcmc, Bmsy,
 			segments(x0=xadj[c(1,1)], y0=yqnt[c(1,5)], x1=xadj[c(1,1)], y1=yrng[c(1,2)], col=boxcol, lwd=1, lty=3)
 		}
 	}
-	## ----------------------------------subroutine
+	##-----End subroutines---------------
+
+	oldpar = par(no.readonly=TRUE)
+	fart <- function(opar) { if (any("windows"%in%names(dev.list()))) par(opar); eop() }
+	on.exit(fart(oldpar))
 
 	## Gather data
 	df = data.frame(x=dmcmc[,xfld], B0=Bmcmc[,1], Bmsy=Bmsy, Bcurr=Bmcmc[,paste0("SSB_",as.character(currYr))])
@@ -1514,8 +1525,9 @@ plotBh <- function(dmcmc, Bmcmc, Bmsy,
 		plot(0, 0, type="n", xlim=xlim, ylim=c(base,top), xlab=linguaFranca("Steepness",l), 
 			ylab=linguaFranca(paste(switch(ytype,'abs'="Absolute", 'rel'="Relative",""), "Biomass"),l), cex.axis=1.2, cex.lab=1.5, yaxt="n")
 		ytckpos = axTicks(2)
-		ytcklab = format(ytckpos, big.mark=ifelse(is.null(options()$big.mark), ",", options()$big.mark), scientific=FALSE)
-		ytcklab = gsub(" +", "", ytcklab)
+		ytcklab = format(ytckpos, big.mark=switch(l, 'e'=",", 'f'=" "), scientific=FALSE)
+#browser();return()
+		ytcklab = gsub("^ +| +$", "", ytcklab)
 		axis(side=2, at=ytckpos, labels=ytcklab, cex.axis=1.2)
 		#abline(v=hlow, lty=2, col="slategray")
 		grey = "darkslategray4"
@@ -1775,7 +1787,7 @@ plotSS.pairs <- function(P.mpd, P.mcmc, type="image", ptypes,
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~plotSS.pairs
 
 
-## plotSS.pmcmc-------------------------2026-03-12
+## plotSS.pmcmc-------------------------2026-12-29
 ##  Plot boxplots of quantiles for various MCMC parameters.
 ##  Modified from PBSawatea's 'plotBmcmcPOP' function.
 ##  Input comes from the output file 'derived.parameters.sso' (use r4ss::SSgetMCMC)
@@ -1787,7 +1799,10 @@ plotSS.pmcmc <- function(obj, pqs=NULL, xyType="quantBox",
    yaxis.by, yLab="Recruitment", outnam, lang=c("e","f"),
    ptypes="win", pngres=400, PIN=c(8,6), gmu=TRUE, ...)
 {
-#browser();return()
+	oldpar = par(no.readonly=TRUE)
+	fart <- function(opar) { if (any("windows"%in%names(dev.list()))) par(opar); eop() }
+	on.exit(fart(oldpar))
+
 	# See plt.quantBio if want other xyTypes, as took out here:
 	plt.qB <- function(qobj, xyType="lines", new=TRUE, xLim, yLim, yrs, pyrs, refpts, pvec, ...)
 	{
@@ -1798,7 +1813,11 @@ plotSS.pmcmc <- function(obj, pqs=NULL, xyType="quantBox",
 			col.trp = .colBlind["blue"]
 			col.rrr = .colBlind["bluegreen"]
 			expandGraph(mar=c(3,3.5,1.2,1.2), mgp = c(1.6,0.5,0))
-			plot(xLim, yLim, type="n", xlab=linguaFranca("Year",l), ylab=linguaFranca(yLab,l), ...)
+			plot(xLim, yLim, type="n", xlab=linguaFranca("Year",l), ylab=linguaFranca(yLab,l), yaxt="n", ...)
+			ytckpos = axTicks(2)
+			ytcklab = format(ytckpos, big.mark=switch(l, 'e'=",", 'f'=" "), scientific=FALSE)
+			ytcklab = gsub("^ +| +$", "", ytcklab)
+			axis(side=2, at=ytckpos, labels=ytcklab, cex.axis=1.2, mgp=c(2,0.65,0))
 #browser();return()
 			if (exists("currYr"))
 				abline(v=currYr, col="purple", lty=2)

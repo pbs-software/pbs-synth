@@ -17,6 +17,20 @@ CRAN package version numbers follow a "major.minor.patch" format (e.g., 1.2.3), 
 	Patch: Indicates bug fixes and minor improvements that do not introduce new features.
 -----------------------------------
 
+1.10.0 (2026-12-30)  [Rcheck=T, Rbuild=T]
+  * R code
+    + Modified various functions
+      - `plotSS.pmcmc'  (RH 261229) -- deal with frenchification
+      - `plotBh'        (RH 261229) -- deal with frenchification
+      - `plotSS.stdres' (RH 261229) -- debug x-axis issues wrt factors
+      - `plot_cres'     (RH 261229) -- debug x-axis issues wrt factors (with help from GG)
+      - `plotSS.selex'  (RH 261229) -- deal with frenchification
+      - `plotSS.pars'   (RH 261229) -- deal with frenchification
+      - `plotSS.rdevs'  (RH 261229) -- deal with frenchification
+      - `plotSS.comps'  (RH 261229) -- deal with frenchification
+      - `plotSS.index'  (RH 261229) -- deal with frenchification
+      - `plotSS.ts'     (RH 261229) -- deal with frenchification
+
 1.9.5 (2026-12-23) [Rcheck=T, Rbuild=T]
   * R code
     + Added (a) Updated (u) various functions

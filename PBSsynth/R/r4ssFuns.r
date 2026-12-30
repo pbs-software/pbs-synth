@@ -4763,7 +4763,7 @@ plotSS.comparisons <- function (summaryoutput, subplots=1:20, plot=TRUE, print=F
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~plotSS.comparisons
 
 
-## plotSS.comps-------------------------2023-09-13
+## plotSS.comps-------------------------2026-12-29
 ##  Plot age proportions and model fit
 ##  Source: R package 'r4ss' v.1.39.1
 ##  Based on 'r4ss::SSplotComps'
@@ -4793,7 +4793,7 @@ plotSS.comps <- function (replist, subplots=c(1:21, 24), kind="LEN", sizemethod=
    printmkt=TRUE, printsex=TRUE, maxrows=4, maxcols=4, maxrows2=2, maxcols2=4,
    rows=1, cols=1, andre_oma=c(3,0,3,0), andrerows=3, fixdims=TRUE,
    fixdims2=FALSE, maxneff=5000, verbose=TRUE, scalebins=FALSE, 
-   addMeans=TRUE, mainTitle=FALSE, outnam, lang="e", ...) 
+   addMeans=TRUE, mainTitle=FALSE, outnam, lang="e", ...)   ## should only pass one language at a time
 {
 	oldpar = par(no.readonly=TRUE)
 	fart <- function(opar) { if (any("windows"%in%names(dev.list()))) par(opar); eop() }
@@ -4823,11 +4823,13 @@ plotSS.comps <- function (replist, subplots=c(1:21, 24), kind="LEN", sizemethod=
 		)
 		stop(paste0(mess, collapse="\n"))
 	}
+	changeLangOpts(L=lang)  ## (GG 261229) suggested moving this call before the pngfun
+
 	pngfun <- function(file, caption=NA, lang="e") {
 		addsize = ifelse(length(.su(dbase$Yr))>9, 1, 0)
 #browser();return()
 		createFdir(lang, dir=plotdir)
-		changeLangOpts(L=lang)
+		#changeLangOpts(L=lang)
 		fout = switch(l, 'e' = paste0("./english/",file), 'f' = paste0("./french/",file) )
 		clearFiles(fout)
 		png(filename=fout, width=pwidth+addsize, height=pheight+addsize, units=punits, res=res, pointsize=ptsize)
@@ -5120,6 +5122,7 @@ plotSS.comps <- function (replist, subplots=c(1:21, 24), kind="LEN", sizemethod=
 									obsN  = 0
 								} else {
 									sslab = "N wtd = "
+									if ("f"%in%lang) sslab = sub("wtd","pond",sslab)
 									obsN = dbase$Nsamp_in
 								}
 #browser();return()
@@ -7062,9 +7065,9 @@ plotSS.francis <- function(
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~plotSS.francis
 
 
-## plotSS.index-------------------------2025-07-24
+## plotSS.index-------------------------2026-12-29
 ##  Plot SS model fit to abundance index series
-##  Code based on r4ss function 'SSplotIndices'.
+##  Code based on r4ss function 'SSplotIndices'
 ## ----------------------------------------r4ss|RH
 plotSS.index <- function (replist, subplots=c(1:10, 12), plot=TRUE, print=FALSE, 
    fleets="all", fleetnames="default", smooth=TRUE, add=FALSE, 
@@ -7090,9 +7093,10 @@ plotSS.index <- function (replist, subplots=c(1:10, 12), plot=TRUE, print=FALSE,
 		message("skipping index plots: no index data in this model")
 		return()
 	}
+	changeLangOpts(L=lang)  ## (GG 261229) suggested moving this call before the pngfun
+
 	pngfun <- function(file, caption=NA, lang="e") {
 		createFdir(lang, dir=plotdir)
-		changeLangOpts(L=lang)
 		fout = switch(lang, 'e' = file.path(plotdir,"english", file), 'f' = file.path(plotdir,"french", file) )
 		clearFiles(fout)
 		png(filename=fout, width=pwidth, height=pheight, units=punits, res=res, pointsize=ptsize)
@@ -7178,7 +7182,8 @@ plotSS.index <- function (replist, subplots=c(1:10, 12), plot=TRUE, print=FALSE,
 			plot(x=x[include], y=y[include], type="n", xlim=xlim, ylim=ylim, yaxs=ifelse(log, "r", "i"), 
 				xlab=linguaFranca(get.lab(1,ifleet),l), ylab=linguaFranca("Abundance Index",l), main=linguaFranca(main,l), cex.main=cex.main, cex.axis=1.2, cex.lab=1.5, ...)
 			panlab = ifelse(!log, get.lab(2,ifleet), get.lab(5,ifleet))
-			addLabel(0.925, 0.975, linguaFranca(panlab,l), adj=c(1,1), cex=1.5, col="blue")
+			addLabel(ifelse(strSpp%in%c("417"),0.075,0.925), 0.975, linguaFranca(panlab,l), col="blue", cex=1.5, adj=c(ifelse(strSpp%in%c("417"),0,1), 1))
+
 		}
 		if (show_input_uncertainty && any(!is.null(cpueuse$SE_input[include]))) {
 			if (error == 0) {
@@ -7268,7 +7273,7 @@ plotSS.index <- function (replist, subplots=c(1:10, 12), plot=TRUE, print=FALSE,
 		segments (x0=x[include], y0=rep(0,nx), x1=x[include], y1=y[include], lty=1, col=colvec1[ii], lwd=1)  ## (RH 250724)
 		abline(h=0, lty=1, col="grey60")
 		points(x=x[include], y=y[include], pch=21, cex=1.5, col=colvec1[ii], bg=colvec2[ii])
-		addLabel(0.975, 0.95, linguaFranca(gsub("_+","  ",fleetnames[ifleet]),l), col="grey30", cex=1.25, adj=c(1,0.25))
+		addLabel(0.975, 0.95, linguaFranca(gsub("_+"," ",fleetnames[ifleet]),l), col="grey30", cex=1.25, adj=c(1, 0.25))
 #browser();return()
 #if(ifleet==4) {browser();return()}
 		if (legend & length(colvec1) > 1) {
@@ -7741,7 +7746,7 @@ plotSS.index <- function (replist, subplots=c(1:10, 12), plot=TRUE, print=FALSE,
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~plotSS.index
 
 
-## plotSS.pars--------------------------2025-08-20
+## plotSS.pars--------------------------2026-12-29
 ##  Plot parameter fits and priors.
 ##  Based on 'r4ss::SSplotPars'
 ## ----------------------------------------r4ss|RH
@@ -7755,6 +7760,7 @@ plotSS.pars <- function (replist, plotdir=NULL, xlab="Parameter value",
 	ptsize=10, strings=NULL, exact=FALSE, newheaders=NULL,
 	outnam, res=400, PIN=c(8,8), lang="e") 
 {
+	##-----Start subfunctions------------
 	GetPrior <- function(Ptype, Pmin, Pmax, Pr, Psd, Pval) {
 		Prior_Like <- NULL
 		if (is.na(Ptype)) {
@@ -7809,13 +7815,21 @@ plotSS.pars <- function (replist, plotdir=NULL, xlab="Parameter value",
 	}
 	pngfun <- function(file, caption=NA, lang="e") {
 		createFdir(lang, dir=plotdir)
-		changeLangOpts(L=lang)
+		#changeLangOpts(L=lang)
 		fout = switch(lang, 'e' = file.path(plotdir,"english", file), 'f' = file.path(plotdir,"french", file) )
 		clearFiles(fout)
 		png(filename=fout, width=PIN[1], height=PIN[2], units=punits, res=res, pointsize=ptsize)
 		plotinfo <- rbind(plotinfo, data.frame(file=file, caption=caption))
 		return(plotinfo)
 	}
+	##-----End subfunctions--------------
+
+	oldpar = par(no.readonly=TRUE)
+	fart <- function(opar) { eop(); if (any("windows"%in%names(dev.list()))) par(opar) }
+	on.exit(fart(oldpar))
+
+	changeLangOpts(L=lang)  ## (GG 261229) suggested moving this call before the pngfun
+
 	plotinfo <- NULL
 	if (!"parameters" %in% names(replist)) {
 		stop("'replist' input needs to be a list created by the SS_output function")
@@ -8321,7 +8335,7 @@ plotSS.profile <- function (summaryoutput, plot=TRUE, print=FALSE, models="all",
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~plotSS.profile
 
 
-## plotSS.rdevs-------------------------2023-08-15
+## plotSS.rdevs-------------------------2026-12-29
 ##  Plot reruitment deviations
 ##  Based on 'r4ss::SSplotPars'
 ## ----------------------------------------r4ss|RH
@@ -8340,11 +8354,12 @@ plotSS.rdevs <- function (replist, subplots=1:3, plot=TRUE, print=FALSE,
 	if (missing(outnam))
 		outnam = NULL
 	ttput(outnam)
+	changeLangOpts(L=lang)  ## (GG 261229) suggested moving this call before the pngfun
 
 	pngfun <- function(file, caption=NA, lang="e") {
 		createFdir(lang, dir=plotdir)
-		changeLangOpts(L=lang)
-		fout = switch(lang, 'e' = file.path(plotdir, file), 'f' = file.path(plotdir,"french", file) )
+		#changeLangOpts(L=lang)
+		fout = switch(lang, 'e' = file.path(plotdir,"english", file), 'f' = file.path(plotdir,"french", file) )
 		clearFiles(fout)
 		png(filename=fout, width=pwidth, height=pheight, units=punits, res=res, pointsize=ptsize)
 		plotinfo <- rbind(plotinfo, data.frame(file=file, caption=caption))
@@ -8508,7 +8523,7 @@ plotSS.rdevs <- function (replist, subplots=1:3, plot=TRUE, print=FALSE,
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~plotSS.rdevs
 
 
-## plotSS.selex-------------------------2025-07-21
+## plotSS.selex-------------------------2026-12-29
 ##  Plot selectivity curves with maturity ogive.
 ##  Source: R package 'r4ss' v.1.39.1
 ##  Based on 'r4ss::SSplotSelex'
@@ -8522,10 +8537,10 @@ plotSS.selex <- function (replist, infotable=NULL, fleets="all", fleetnames="def
    col1="red", col2="blue", lwd=2, spacepoints=5, staggerpoints=1, 
    legendloc="bottomright", pwidth=7, pheight=7, punits="in", 
    res=400, ptsize=12, cex.main=1, showmain=TRUE, plotdir="default", 
-   verbose=TRUE, debug=FALSE, sobj=NULL, lang=c("e","f"))
+   verbose=TRUE, debug=FALSE, sobj=NULL, lang="e")
 {
 	oldpar = par(no.readonly=TRUE)
-	fart <- function(opar) { if (any("windows"%in%names(dev.list()))) par(opar) }
+	fart <- function(opar) { if (any("windows"%in%names(dev.list()))) par(opar); eop() }
 	on.exit(fart(oldpar))
 
 	## drag race herstory for browsing wayward data
@@ -8586,6 +8601,7 @@ plotSS.selex <- function (replist, infotable=NULL, fleets="all", fleetnames="def
 	if (is.null(sizeselex)) {
 		message("Skipping length-based selectivity plots: no output available")
 	}
+	changeLangOpts(L=lang)  ## (GG 261229) suggested moving this call before the pngfun
 	pngfun <- function(file, caption=NA) {
 		metas = c("\\", "/", ":", "*", "?", "\"", "<", ">", "|")
 		meta  = paste0(c("[",metas,"]"),collapse="")
@@ -8621,6 +8637,7 @@ plotSS.selex <- function (replist, infotable=NULL, fleets="all", fleetnames="def
 	}
 	if (years[1] == "endyr") 
 		years <- endyr
+
 	plotAllSel <- function(factor="Lsel",xlim) {
 		if (factor %in% unique(sizeselex$Factor)) {
 			agebased <- FALSE
@@ -8785,7 +8802,6 @@ plotSS.selex <- function (replist, infotable=NULL, fleets="all", fleetnames="def
 			main <- NULL
 		bins <- as.numeric(names(allselex))
 
-#browser();return()
 		if(missing(xlim)) xlim = range(bins)
 		if (!add) 
 			plot(0, xlim=xlim, ylim=c(0, 1), type="n", main=main, cex.main=cex.main, xlab=xlab, ylab=labels[4])
@@ -9435,6 +9451,7 @@ plotSS.selex <- function (replist, infotable=NULL, fleets="all", fleetnames="def
 		adbase   = ageselex[is.element(ageselex$Factor,"Asel") & is.element(ageselex$Yr,endyr) & is.element(ageselex$Sex,sexes) & is.element(ageselex$Fleet,fleets),]
 		SexNames = if (nsexes==1) "Unisex" else c("Female","Male")
 		adbase$Index = paste0(FleetNames[adbase$Fleet],": ",SexNames[adbase$Sex])
+		adbase$Index = gsub("_+"," ", adbase$Index)
 		plt.selectivity(adbase, mainTitle=species.name, ptypes=ptypes, pngres=pngres, lang=lang, sobj=sobj, maxage=maxage, PIN=c(pwidth,pheight))
 #browser();return()
 	}
@@ -9445,7 +9462,7 @@ plotSS.selex <- function (replist, infotable=NULL, fleets="all", fleetnames="def
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~plotSS.selex
 
 
-## plotSS.stdres------------------------2026-06-05
+## plotSS.stdres------------------------2026-12-29
 ## Plot standardised residuals -- three plots on one page.
 ## Modified from PBSawatea code in 'PBSscape.r'.
 ## Resolved sex combinations (for F & M only)
@@ -9469,18 +9486,11 @@ plotSS.stdres <- function(replist, kind="AGE", fleets="all",
 		stop("Choose either OSA or Pearson residuals (or both)")
 	if (addRawOSA) addPearOSA = FALSE  ## choose one or the other
 
-#	changeLangOpts(L=lang)
 	createFdir(lang)
 	if (missing(outnam))
 		outnam = NULL
 	ttput(outnam)
 
-#	pngfun <- function(file, caption=NA) {
-#		png(filename=file.path(plotdir, file), width=pwidth, 
-#			height=pheight, units=punits, res=res, pointsize=ptsize)
-#		plotinfo <- rbind(plotinfo, data.frame(file=file, caption=caption))
-#		return(plotinfo)
-#	}
 	plotinfo <- NULL
 	SS_versionNumeric <- replist$SS_versionNumeric
 	agedbase          <- replist$agedbase
@@ -10015,7 +10025,7 @@ plotSS.stock.recruit <- function (replist, subplot = 1:3, add = FALSE, plot = TR
 ##~~~~~~~~~~~~~~~~~~~~~~~~~~~~plotSS.stock.recruit
 
 
-## plotSS.ts----------------------------2026-05-19
+## plotSS.ts----------------------------2026-12-28
 ##  Plot SS time series (Bt, BtB0, Age-0 recruits)
 ##  Modified r4ss function 'SSplotTimeseries'.
 ## ----------------------------------------r4ss|RH
@@ -10027,21 +10037,22 @@ plotSS.ts <- function (replist, subplot, add=FALSE, areas="all", areacols="defau
    res=400, outnam, PIN=c(9,9), lang="e") 
 {
 	oldpar = par(no.readonly=TRUE)
-	fart <- function(opar) { if (any("windows"%in%names(dev.list()))) par(opar) }
+	fart <- function(opar) { eop(); if (any("windows"%in%names(dev.list()))) par(opar) }
 	on.exit(fart(oldpar))
 
 	if (missing(subplot)) 
 		stop("'subplot' input required")
 	if (length(subplot) > 1) 
 		stop("function can only do 1 subplot at a time")
-	options(big.mark=",")
+	#options(big.mark=",")
+	changeLangOpts(L=lang)
 
 	pngfun <- function(file, caption=NA, lang="e") {
 		metas = c("\\", "/", ":", "*", "?", "\"", "<", ">", "|")
 		meta  = paste0(c("[",metas,"]"),collapse="")
 		fnam  = gsub("[_ ]+", "_", gsub(meta,"",file))
 		createFdir(lang, dir=plotdir)
-		changeLangOpts(L=lang)
+		#changeLangOpts(L=lang)
 		fout = switch(lang, 'e' = file.path(plotdir,"english", file), 'f' = file.path(plotdir,"french", file) )
 		clearFiles(fout)
 		##.flush.cat("Figure file:", fout, "\nsaved to:", plotdir, "\n")
@@ -10532,14 +10543,14 @@ plotSS.ts <- function (replist, subplot, add=FALSE, areas="all", areacols="defau
 						if (subplot %in% 11) {
 							## Add average recruitment over Main period
 							abline(h=meanRec[yy], lty=3, col=lucent(mycol,0.5))
-							text(xlim[1]+1, meanRec[yy], paste0(formatCatch(meanRec[yy]), " (", paste0(range(mainYrs),collapse="-"), ")"), cex=0.8, col=mycol, adj=c(0,-0.5))
+							text(xlim[1]+1, meanRec[yy], paste0(formatCatch(meanRec[yy], K=options()$big.mark), " (", paste0(range(mainYrs),collapse="-"), ")"), cex=0.8, col=mycol, adj=c(0,-0.5))
+#browser();return()
 						}
 						## Plot time series trajectories onto prepared canvas
 						points(ts$YrSeas[plot1], yvals[plot1,yy], pch=24, col=mycol, bg=mybg, cex=1.2)
 						lines(ts$YrSeas[plot2], yvals[plot2,yy], type="l", col=mycol, lwd=2)
 						points(ts$YrSeas[plot2], yvals[plot2,yy], pch=21, col=mycol, bg=mybg, cex=1.2)
 						points(ts$YrSeas[plot3], yvals[plot3,yy], pch=17, col=lucent(mycol,0.25), cex=1.2)
-#browser();return()
 					}
 					legtxt = c(legtxt, paste0("SS3 ", switch(sp, '7'="Bt", '8'="Bt by area", '9'="Bt/B0", "age-0 recruits")))
 					leglty = c(leglty, 1)
@@ -10726,7 +10737,7 @@ plotSS.ts <- function (replist, subplot, add=FALSE, areas="all", areacols="defau
 							#legpch[zfor] = 24
 							#addLegend(0.975, 0.995, legend=linguaFranca(legtxt,l), pch=legpch, col=legcol, pt.bg=legbg, bty="n", xjust=1, yjust=1, cex=1, title="")
 							## Trick is to plot legend twice, using white text the first time
-							addLegend(0.960, 0.995, legend=linguaFranca(legtxt,l), pch=forpch, col=legcol, pt.bg=legbg, bty="n", xjust=1, yjust=1, cex=1, title=legmain, title.font=2, title.adj=0, title.col="black", text.col="white", pt.cex=1.2)
+							addLegend(0.960, 0.995, legend=linguaFranca(legtxt,l), pch=forpch, col=legcol, pt.bg=legbg, bty="n", xjust=1, yjust=1, cex=1, title=linguaFranca(legmain,l), title.font=2, title.adj=0, title.col="black", text.col="white", pt.cex=1.2)
 							legpch[zfor] = 17
 							legcol[zfor] = lucent(legcol[zfor], 0.25)
 							addLegend(0.975, 0.995, legend=linguaFranca(legtxt,l), pch=legpch, col=legcol, pt.bg=legbg, bty="n", xjust=1, yjust=1, cex=1, title="", pt.cex=1.2)

@@ -19,7 +19,7 @@ plotSS.selex(replist, infotable=NULL, fleets="all", fleetnames="default",
    col1="red", col2="blue", lwd=2, spacepoints=5, staggerpoints=1,
    legendloc="bottomright", pwidth=7, pheight=7, punits="in", res=400,
    ptsize=12, cex.main=1, showmain=TRUE, plotdir="default", verbose=TRUE,
-   debug=FALSE, sobj=NULL, lang=c("e", "f"))
+   debug=FALSE, sobj=NULL, lang="e")
 
 plt.selectivity(obj, sobj=NULL, mainTitle="Rockfish", maxage,
    ptypes="win", pngres=400, PIN=c(7,8), lang=c("e","f"))
@@ -118,7 +118,7 @@ plt.selectivity(obj, sobj=NULL, mainTitle="Rockfish", maxage,
   \href{mailto:rowan.haigh@dfo-mpo.gc.ca}{Rowan Haigh}, Program Head -- Offshore Rockfish\cr
   Pacific Biological Station (PBS), Fisheries & Oceans Canada (DFO), Nanaimo BC\cr
   \emph{locus opus}: remote office, Vancouver BC\cr
-  Last modified \code{Rd: 2026-06-04}
+  Last modified \code{Rd: 2026-12-30}
 }
 %% ~Make other sections like Warning with \section{Warning }{....} ~
 \section{Disclosure}{
